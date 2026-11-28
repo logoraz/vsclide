@@ -223,6 +223,11 @@ vsclide/
   connection with its REPLs under it; the page names a REPL by a number
   of the extension's, since REPL ids repeat from one connection to the
   next
+- A live heading shows a power button while the pointer is over it, to
+  disconnect that connection, as `VSCLIDE: Disconnect` does; an ended
+  one is greyed, with buttons to reconnect or to drop its tabs. The tab
+  list is hidden while there is one connection with one REPL, so with
+  one connection the status bar disconnects it
 - Enter sends, Shift+Enter adds a line, Up and Down recall history;
   Interrupt button and Ctrl+C; `view/title` buttons: new, clear, close
 - With several connections a chevron beside the new button
@@ -261,6 +266,10 @@ vsclide/
     on the innermost level of its thread, as slynk has it
   - Choosing an earlier inspector entry steps back through slynk's
     history, one object at a time, so the history stays slynk's
+- With one connection the list is hidden, and chips do the same inside
+  the tabs: one for each open debugger level, and one for each object
+  of the inspector's history, shown from the second on, the shown one
+  outlined; a long title is cut with an ellipsis
 - clide: `base/debugger.lisp` and `base/inspector.lisp` register the
   `ide/debug/*` and `ide/inspect/*` methods and their slynk event
   handlers
@@ -482,18 +491,7 @@ vsclide/
 
 In this order.
 
-### 1. Several connections, what is left
-
-Built (see Several connections): attaching to running slynk servers,
-several connections at once, the grouped lists, the active connection,
-a REPL on any connection from the chevron, the pop-out switcher of the
-debugger panel with an entry for each open level and each inspected
-object; tried against Nyxt, attached and with two debuggers.
-
-- A button on a heading to disconnect that connection, as the status bar
-  and `VSCLIDE: Disconnect` do now
-
-### 2. Eclector completion backend
+### 1. Eclector completion backend
 
 - A Lisp-side reader that tolerates incomplete and erroneous source,
   built on eclector; it is the base of the editing arm
@@ -504,7 +502,7 @@ object; tried against Nyxt, attached and with two debuggers.
   fails to extract eclector ("file name contained an unexpected NUL
   byte"), which must be resolved first
 
-### 3. Syntax highlighting guided by the eclector reader
+### 2. Syntax highlighting guided by the eclector reader
 
 - The reader decides what each symbol is, so the colors follow what the
   code means, not what a grammar guesses; layers, from first to last
@@ -542,7 +540,7 @@ object; tried against Nyxt, attached and with two debuggers.
   TextMate grammar and its tests; the language contribution and
   `language-configuration.json` stay
 
-### 4. EGCL support
+### 3. EGCL support
 
 EGCL (Evergreen Common Lisp) is the second target after SBCL. Known so
 far:

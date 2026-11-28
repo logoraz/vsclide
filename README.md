@@ -1,8 +1,10 @@
 # :VSCLIDE
 
-A full-powered Common Lisp IDE for VS Code.
+A full-powered Common Lisp IDE for VS Code, built on slynk: it talks to
+a running Lisp the way SLY does, to the one it starts or to any slynk
+server you attach to.
 
-> **Status:** early development, version 0.2.0. Install it from a VSIX
+> **Status:** early development, version 0.2.1. Install it from a VSIX
 > you build yourself (below); there is no marketplace release yet.
 
 <p align="center">
@@ -17,14 +19,18 @@ A full-powered Common Lisp IDE for VS Code.
 
 ## Features
 
-- **mREPL:** a REPL panel with several REPLs; values are clickable and
-  open the inspector
+- **Several connections:** start a Lisp, attach to running slynk servers
+  (Nyxt, say) as `sly-connect` does, and keep them all at once; one is
+  active and serves evaluation, completion and the rest
+- **mREPL:** a REPL panel with several REPLs, grouped by connection;
+  values are clickable and open the inspector
 - **Evaluate and compile:** top-level form, last expression, selection,
   form or whole file, with compiler notes in the Problems panel
 - **Completion, signature help and go to definition:** from the running
   Lisp
 - **Debugger and inspector:** a side panel with restarts, frames, stepping
-  and source locations
+  and source locations; every open level and every inspected object is a
+  click away, on each connection
 - **Stickers:** SLY's stickers; mark forms, record values, replay them
 - **Breakpoints:** the gutter's, on top of stickers
 - **Indentation:** Emacs-style Tab and Enter, from the rules of the macros
@@ -40,12 +46,14 @@ A full-powered Common Lisp IDE for VS Code.
 
 VSCLIDE has two parts:
 
-- **clide**, written in Common Lisp, speaks slynk to a running Lisp and
-  serves the extension over JSON-RPC on a loopback socket.
+- **clide**, written in Common Lisp, speaks slynk to a running Lisp, or
+  to several, and serves the extension over JSON-RPC on a loopback
+  socket.
 - **jekyl**, written in TypeScript, is the VS Code extension. It starts
   clide and provides the editor-facing features.
 
-You bring your own Lisp implementation. See
+You bring your own Lisp implementation. VSCLIDE speaks slynk only; a
+swank (SLIME) server is not supported. See
 [docs/architecture.md](docs/architecture.md) for the design.
 
 
@@ -97,6 +105,11 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
 ## Usage
 
 - Every command is in the palette under `VSCLIDE:`.
+- To attach to a running slynk server, run `VSCLIDE: Connect to Running
+  Slynk`. The status bar shows the active connection; click it to switch
+  when several are open, or use `VSCLIDE: Switch Connection`.
+  `VSCLIDE: Disconnect` ends one; it stops a Lisp VSCLIDE started and
+  leaves an attached server running.
 - Key bindings come in two sets, chosen by `vsclide.keymap`: `auto`
   (the default) picks the Emacs set when Awesome Emacs Keymap is
   installed, otherwise the VS Code set. See
