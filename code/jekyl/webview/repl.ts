@@ -149,13 +149,27 @@ function select(id: number | undefined): void {
 }
 
 /**
- * Give the heading of GROUP, number ID, the buttons for a connection that
- * has ended: connect it again, or drop its dead tabs. ENDED false clears them.
+ * Give the heading of GROUP, number ID, its buttons: for a live
+ * connection, one to disconnect it, shown while the pointer is over the
+ * heading; for one that has ended, to connect it again or to drop its
+ * dead tabs.
  */
 function showActions(group: Group, id: number, ended: boolean): void {
   group.actions.textContent = "";
   group.label.classList.toggle("ended", ended);
-  if (!ended) return;
+  group.actions.classList.toggle("live", !ended);
+  if (!ended) {
+    const button = document.createElement("span");
+    button.className = "action";
+    button.title = "Disconnect";
+    button.appendChild(powerIcon());
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      vscode.postMessage({ type: "disconnect", group: id });
+    });
+    group.actions.appendChild(button);
+    return;
+  }
   const buttons: [string, string, "reconnect" | "dismiss"][] = [
     ["↻", "Reconnect and open a new mREPL", "reconnect"],
     ["×", "Remove this connection's tabs", "dismiss"],
@@ -171,6 +185,23 @@ function showActions(group: Group, id: number, ended: boolean): void {
     });
     group.actions.appendChild(button);
   }
+}
+
+/** Return a power symbol, drawn as strokes so no font is needed. */
+function powerIcon(): SVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("stroke-linecap", "round");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M8 1.5v6M4.2 3.9a5.5 5.5 0 1 0 7.6 0");
+  svg.appendChild(path);
+  return svg;
 }
 
 /** Return the chevron of the Explorer's section headers, as an icon. */
@@ -218,6 +249,7 @@ function groupOf(group: number, name: string): Group {
   tabs.appendChild(element);
   const made = { label, name: shown, actions, body };
   groups.set(group, made);
+  showActions(made, group, false);
   markGroups();
   return made;
 }

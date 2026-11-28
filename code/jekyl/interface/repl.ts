@@ -15,6 +15,7 @@ type Outgoing =
   | { type: "select"; replId: number }
   | { type: "reconnect"; group: number }
   | { type: "dismiss"; group: number }
+  | { type: "disconnect"; group: number }
 
   | { type: "close"; replId: number }
   | { type: "inspect"; replId: number; entry: number; value: number };
@@ -399,6 +400,9 @@ export class ReplView implements vscode.WebviewViewProvider {
         case "dismiss":
           this.dropGroup(message.group);
           break;
+        case "disconnect":
+          await this.ide.disconnect(message.group);
+          break;
         case "select": {
           this.active = message.replId;
           this.remember(message.replId);
@@ -628,6 +632,8 @@ export class ReplView implements vscode.WebviewViewProvider {
                 white-space: nowrap; overflow: hidden; }
   .group-name .name { overflow: hidden; text-overflow: ellipsis; flex: 1; }
   .group-name .actions { display: flex; gap: 6px; }
+  .group-name .actions.live { visibility: hidden; }
+  .group-name:hover .actions.live { visibility: visible; }
   .group-name .action { padding: 0 2px; }
   .group-name .action:hover {
     background: var(--vscode-toolbar-hoverBackground); }
@@ -642,6 +648,10 @@ export class ReplView implements vscode.WebviewViewProvider {
                 color: var(--vscode-list-activeSelectionForeground); }
   .tab .close { visibility: hidden; padding: 0 4px; }
   .tab:hover .close, .tab.active .close { visibility: visible; }
+  .tab .close:hover, .group-name .actions.live .action:hover {
+    color: var(--vscode-errorForeground);
+    background: color-mix(in srgb, var(--vscode-errorForeground) 25%,
+                          transparent); }
   button { color: var(--vscode-button-foreground);
            background: var(--vscode-button-background); border: none;
            padding: 4px 8px; cursor: pointer; }
