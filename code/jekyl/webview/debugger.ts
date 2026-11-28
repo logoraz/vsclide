@@ -321,6 +321,19 @@ function partNode(part: Part): Node {
   }
 }
 
+/** Draw the chips that go to an earlier or later inspected object. */
+function renderTrail(state: PanelState): void {
+  const trail = element("trail");
+  trail.replaceChildren();
+  const { history, position } = state.inspect;
+  if (history.length < 2) return;
+  history.forEach((title, index) => {
+    const chip = button(title, { type: "trailTo", entry: index }, title);
+    chip.classList.toggle("active", index === position);
+    trail.appendChild(chip);
+  });
+}
+
 /** Draw the inspector tab. */
 function renderInspector(state: PanelState): void {
   const { inspected, canGoBack, canGoForward, output } = state.inspect;
@@ -328,6 +341,7 @@ function renderInspector(state: PanelState): void {
   element("inspector-body").style.display = inspected ? "flex" : "none";
   element<HTMLButtonElement>("back").disabled = !canGoBack;
   element<HTMLButtonElement>("forward").disabled = !canGoForward;
+  renderTrail(state);
   if (!inspected) return;
   element("inspected-title").textContent = inspected.title;
   const content = element("content");
@@ -362,7 +376,7 @@ function renderSwitcher(state: PanelState): void {
   element("switch-name").textContent = viewing?.name ?? "Connections";
   const waiting = state.connections
     .filter((c) => c.id !== state.viewing)
-    .reduce((total, c) => total + c.levels, 0);
+    .reduce((total, c) => total + c.levels.length, 0);
   const badge = element("badge");
   badge.textContent = String(waiting);
   badge.style.display = waiting > 0 ? "inline-block" : "none";
@@ -370,25 +384,86 @@ function renderSwitcher(state: PanelState): void {
   menu.textContent = "";
   for (const connection of state.connections) {
     menu.appendChild(make("div", "group-name", connection.name));
-    const entries: [PanelState["tab"], string][] = [
-      [
-        "debugger",
-        connection.levels > 0
-          ? `Debugger (${connection.levels})`
-          : "Debugger",
-      ],
-      ["inspector", connection.inspecting ? "Inspector \u2022" : "Inspector"],
-    ];
-    for (const [tab, label] of entries) {
-      const on = connection.id === state.viewing && tab === state.tab;
-      const entry = make("div", on ? "entry active" : "entry", label);
+    for (const row of menuRows(state, connection)) {
+      const entry = make("div", row.on ? "entry active" : "entry", row.label);
+      entry.title = row.title ?? row.label;
       entry.addEventListener("click", () => {
         closeMenu();
-        vscode.postMessage({ type: "view", connectionId: connection.id, tab });
+        vscode.postMessage({
+          type: "view",
+          connectionId: connection.id,
+          tab: row.tab,
+          level: row.level,
+          entry: row.entry,
+        });
       });
       menu.appendChild(entry);
     }
   }
+}
+
+/** One row of a connection in the pop-out list, and what it asks for. */
+interface MenuRow {
+  label: string;
+  title?: string;
+  on: boolean;
+  tab: PanelState["tab"];
+  level?: { threadId: number; level: number };
+  entry?: number;
+}
+
+/**
+ * The rows of CONNECTION: a debugger row for each open level, or one
+ * for the tab when none is open, and an inspector row for each object
+ * of its history, or one for the tab when there is none.
+ */
+function menuRows(
+  state: PanelState,
+  connection: PanelState["connections"][number],
+): MenuRow[] {
+  const here = connection.id === state.viewing;
+  const rows: MenuRow[] = [];
+  const threads = new Set(connection.levels.map((l) => l.threadId));
+  for (const level of connection.levels) {
+    const current = state.debug.current;
+    rows.push({
+      label:
+        `Debugger ${level.level}` +
+        (threads.size > 1 ? ` (thread ${level.threadId})` : ""),
+      title: level.message,
+      on:
+        here &&
+        state.tab === "debugger" &&
+        current?.threadId === level.threadId &&
+        current?.level === level.level,
+      tab: "debugger",
+      level: { threadId: level.threadId, level: level.level },
+    });
+  }
+  if (connection.levels.length === 0) {
+    rows.push({
+      label: "Debugger",
+      on: here && state.tab === "debugger",
+      tab: "debugger",
+    });
+  }
+  connection.history.forEach((title, index) => {
+    rows.push({
+      label: `Inspector: ${title}`,
+      on:
+        here && state.tab === "inspector" && index === connection.position,
+      tab: "inspector",
+      entry: index,
+    });
+  });
+  if (connection.history.length === 0) {
+    rows.push({
+      label: "Inspector",
+      on: here && state.tab === "inspector",
+      tab: "inspector",
+    });
+  }
+  return rows;
 }
 
 /** Hide the pop-out list of connections. */

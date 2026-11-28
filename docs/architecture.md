@@ -225,6 +225,11 @@ vsclide/
   next
 - Enter sends, Shift+Enter adds a line, Up and Down recall history;
   Interrupt button and Ctrl+C; `view/title` buttons: new, clear, close
+- With several connections a chevron beside the new button
+  (`vsclide.newReplOn`, shown by the `vsclide.severalConnections`
+  context key) asks which connection and opens a REPL there, making it
+  the active connection, as a click on one of its tabs does; a quick
+  pick, since an extension cannot anchor a menu to a toolbar button
 - A new mREPL starts with a Sylvester banner in hot pink; SLY's art and
   quips are GPL, so nothing is bundled: clide reads `sylvesters.txt`
   from the user's slynk install (`ide/sylvesters`), and without it only
@@ -245,9 +250,17 @@ vsclide/
 - One webview panel beside the editor with two tabs, Debugger and
   Inspector; the bottom mREPL is for the REPL only
 - Each connection has its own debugger and inspector models; with
-  several connections a grouped list at the left names each, with
-  Debugger (levels open) and Inspector under it, and a debugger that
-  opens takes the view
+  several connections a button at the right of the tab row names the
+  connection on view, with a badge counting the debuggers waiting on the
+  others; it pops out a list of every connection, with a Debugger entry
+  for each open level (and its thread, when several threads are
+  stopped) and an Inspector entry for each object of the inspector's
+  history, so an earlier level or object can be seen without leaving the
+  current one; a debugger that opens takes the view
+  - Choosing a level only changes what is shown; restarts and steps act
+    on the innermost level of its thread, as slynk has it
+  - Choosing an earlier inspector entry steps back through slynk's
+    history, one object at a time, so the history stays slynk's
 - clide: `base/debugger.lisp` and `base/inspector.lisp` register the
   `ide/debug/*` and `ide/inspect/*` methods and their slynk event
   handlers
@@ -472,18 +485,13 @@ In this order.
 ### 1. Several connections, what is left
 
 Built (see Several connections): attaching to running slynk servers,
-several connections at once, the grouped lists, the active connection.
+several connections at once, the grouped lists, the active connection,
+a REPL on any connection from the chevron, the pop-out switcher of the
+debugger panel with an entry for each open level and each inspected
+object; tried against Nyxt, attached and with two debuggers.
 
-- The debugger and inspector list gets an entry for each open thing:
-  "Debugger 1", "Debugger 2", one per level, and "Inspector: #<FOO>",
-  one per inspected object, so an earlier level can be seen without
-  leaving the current one; today there are two entries for each
-  connection
-- Open a REPL on a connection other than the active one, from the
-  list's heading
-- Tested in clide against the slynk of its own image; the extension's
-  side and a foreign slynk (Nyxt) are still to be tried, and clide
-  should degrade gracefully where its contribs are missing
+- A button on a heading to disconnect that connection, as the status bar
+  and `VSCLIDE: Disconnect` do now
 
 ### 2. Eclector completion backend
 

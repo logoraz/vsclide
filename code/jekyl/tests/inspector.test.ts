@@ -144,3 +144,27 @@ test("parseRange cuts a page that ends mid-line", () => {
   assert.equal(range.end, 1);
   assert.equal(range.more, true);
 });
+
+test("the history lists the titles and where the shown one is", () => {
+  const model = new InspectorModel();
+  assert.deepEqual(model.history, []);
+  model.start(object("a"));
+  model.descend(object("b"));
+  model.descend(object("c"));
+  assert.deepEqual(model.history, ["a", "b", "c"]);
+  assert.equal(model.position, 2);
+  model.goBack(object("b"));
+  assert.equal(model.position, 1);
+  assert.deepEqual(model.history, ["a", "b", "c"]);
+  model.descend(object("d"));
+  assert.deepEqual(model.history, ["a", "b", "d"]);
+  model.start(undefined);
+  assert.deepEqual(model.history, []);
+});
+
+test("a refreshed object takes its new title in the history", () => {
+  const model = new InspectorModel();
+  model.start(object("a"));
+  model.refresh(object("a2"));
+  assert.deepEqual(model.history, ["a2"]);
+});

@@ -18,14 +18,24 @@ export interface PanelUi {
   notice: string | undefined;
 }
 
-/** What the page lists of a connection, in its grouped list. */
+/** One open debugger level, as the page lists it. */
+export interface LevelSummary {
+  threadId: number;
+  level: number;
+  /** The condition's message. */
+  message: string;
+}
+
+/** What the page lists of a connection, in its pop-out list. */
 export interface ConnectionSummary {
   id: number;
   name: string;
-  /** How many debugger levels are open on it. */
-  levels: number;
-  /** Whether an object is being inspected on it. */
-  inspecting: boolean;
+  /** The debugger levels open on it, oldest first. */
+  levels: LevelSummary[];
+  /** The titles of the objects inspected on it, earliest first. */
+  history: string[];
+  /** Where the object shown is in HISTORY. */
+  position: number;
 }
 
 /** Everything the page needs to draw itself. */
@@ -45,6 +55,10 @@ export interface PanelState {
     inspected: Inspected | undefined;
     canGoBack: boolean;
     canGoForward: boolean;
+    /** The titles of the objects inspected, earliest first. */
+    history: string[];
+    /** Where the object shown is in HISTORY. */
+    position: number;
     output: InspectOutput | undefined;
   };
 }
@@ -74,6 +88,8 @@ export function panelState(
       inspected: inspector.current,
       canGoBack: inspector.canGoBack,
       canGoForward: inspector.canGoForward,
+      history: [...inspector.history],
+      position: inspector.position,
       output: ui.output,
     },
   };
@@ -83,7 +99,15 @@ export function panelState(
 export type PanelMessage =
   | { type: "ready" }
   | { type: "tab"; tab: Tab }
-  | { type: "view"; connectionId: number; tab: Tab }
+  | {
+      type: "view";
+      connectionId: number;
+      tab: Tab;
+      /** A debugger level to work in, or an entry of the inspector's
+       * history to go to. */
+      level?: { threadId: number; level: number };
+      entry?: number;
+    }
   | { type: "restart"; index: number }
   | { type: "abort" }
   | { type: "quit" }
@@ -104,6 +128,7 @@ export type PanelMessage =
   | { type: "part"; index: number }
   | { type: "back" }
   | { type: "forward" }
+  | { type: "trailTo"; entry: number }
   | { type: "reinspect" }
   | { type: "verbose" }
   | { type: "action"; index: number }

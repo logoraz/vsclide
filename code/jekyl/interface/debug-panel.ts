@@ -292,8 +292,13 @@ export class DebugPanel implements vscode.Disposable {
       return {
         id: connection.id,
         name: connection.name,
-        levels: models?.debug.all.length ?? 0,
-        inspecting: models?.inspector.current !== undefined,
+        levels: (models?.debug.all ?? []).map((level) => ({
+          threadId: level.threadId,
+          level: level.level,
+          message: level.condition.message,
+        })),
+        history: [...(models?.inspector.history ?? [])],
+        position: models?.inspector.position ?? 0,
       };
     });
   }
@@ -385,11 +390,31 @@ export class DebugPanel implements vscode.Disposable {
     await this.run(() => this.handle(message));
   }
 
+  /** Step through the inspector's history to ENTRY, one object at a time. */
+  private async goToEntry(entry: number): Promise<void> {
+    const target = Math.min(entry, this.inspector.history.length - 1);
+    this.ui.output = undefined;
+    while (this.inspector.position > target) {
+      const before = this.inspector.position;
+      this.inspector.goBack(await this.connection().inspectPop());
+      if (this.inspector.position === before) return;
+    }
+    while (this.inspector.position < target) {
+      const before = this.inspector.position;
+      this.inspector.goForward(await this.connection().inspectNext());
+      if (this.inspector.position === before) return;
+    }
+  }
+
   /** Do what the page asked. */
   private async handle(message: PanelMessage): Promise<void> {
     if (message.type === "view") {
       this.view(message.connectionId);
       this.ui.tab = message.tab;
+      if (message.level) {
+        this.debug.switchTo(message.level.threadId, message.level.level);
+      }
+      if (message.entry !== undefined) await this.goToEntry(message.entry);
       return;
     }
     const level = this.debug.current;
@@ -425,6 +450,8 @@ export class DebugPanel implements vscode.Disposable {
         this.ui.output = undefined;
         this.inspector.goForward(await this.connection().inspectNext());
         return;
+      case "trailTo":
+        return this.goToEntry(message.entry);
       case "reinspect":
         this.inspector.refresh(await this.connection().inspectReinspect());
         return;
@@ -635,6 +662,7 @@ ${STYLE}
   </div>
   <div id="inspector-empty" class="muted">Nothing is inspected.</div>
   <div id="inspector-body">
+    <div id="trail"></div>
     <div id="inspected-title" class="title"></div>
     <div id="toolbar-inspector">
       <button id="reinspect">Reinspect</button>
@@ -698,7 +726,8 @@ const STYLE = `
                 color: var(--vscode-descriptionForeground);
                 white-space: nowrap; overflow: hidden;
                 text-overflow: ellipsis; }
-  .entry { padding: 3px 8px 3px 16px; cursor: pointer; }
+  .entry { padding: 3px 8px 3px 16px; cursor: pointer; max-width: 360px;
+           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .entry:hover { background: var(--vscode-list-hoverBackground); }
   .entry.active { background: var(--vscode-list-activeSelectionBackground);
                   color: var(--vscode-list-activeSelectionForeground); }
@@ -744,13 +773,15 @@ const STYLE = `
   .title { font-weight: bold; margin: 4px 0; }
   #condition-message { color: var(--vscode-errorForeground);
                        white-space: pre-wrap; }
-  #toolbar, #toolbar-inspector, #levels { display: flex; flex-wrap: wrap;
-                                          gap: 4px; margin: 4px 0; }
+  #toolbar, #toolbar-inspector, #levels, #trail {
+    display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
   button { color: var(--vscode-button-foreground);
            background: var(--vscode-button-background); border: none;
            padding: 3px 8px; cursor: pointer; }
   button:disabled { opacity: 0.5; cursor: default; }
   button.active { outline: 1px solid var(--vscode-focusBorder); }
+  #trail button { max-width: 220px; overflow: hidden;
+                  text-overflow: ellipsis; white-space: nowrap; }
   button.link { background: transparent; text-align: left;
                 color: var(--vscode-textLink-foreground); }
   .tab:disabled { opacity: 1; }

@@ -115,13 +115,15 @@ export function parseRange(value: unknown): Range {
 
 /**
  * The inspector's state in the extension host. Slynk keeps the history
- * of inspected objects; this keeps the object shown and how far back
- * and forward the history goes, which the buttons need to know.
+ * of inspected objects; this keeps the object shown, the titles of the
+ * history and where in it the shown object is, which the buttons and
+ * the list of connections need to know.
  */
 export class InspectorModel {
   private shown: Inspected | undefined;
   private backward = 0;
   private forward = 0;
+  private trail: string[] = [];
   private readonly listeners = new Set<() => void>();
 
   /** Call LISTENER after each change; returns a function that stops it. */
@@ -145,11 +147,22 @@ export class InspectorModel {
     return this.forward > 0;
   }
 
+  /** The titles of the objects in the history, earliest first. */
+  get history(): readonly string[] {
+    return this.trail;
+  }
+
+  /** Where the shown object is in the history. */
+  get position(): number {
+    return this.backward;
+  }
+
   /** Start over with OBJECT: the history holds nothing else. */
   start(object: Inspected | undefined): void {
     this.shown = object;
     this.backward = 0;
     this.forward = 0;
+    this.trail = object ? [object.title] : [];
     this.changed();
   }
 
@@ -157,6 +170,7 @@ export class InspectorModel {
   descend(object: Inspected | undefined): void {
     if (!object) return;
     this.shown = object;
+    this.trail = [...this.trail.slice(0, this.backward + 1), object.title];
     this.backward += 1;
     this.forward = 0;
     this.changed();
@@ -168,6 +182,7 @@ export class InspectorModel {
     this.shown = object;
     this.backward = Math.max(0, this.backward - 1);
     this.forward += 1;
+    this.trail[this.backward] = object.title;
     this.changed();
   }
 
@@ -177,6 +192,7 @@ export class InspectorModel {
     this.shown = object;
     this.forward = Math.max(0, this.forward - 1);
     this.backward += 1;
+    this.trail[this.backward] = object.title;
     this.changed();
   }
 
@@ -184,6 +200,7 @@ export class InspectorModel {
   refresh(object: Inspected | undefined): void {
     if (!object) return;
     this.shown = object;
+    this.trail[this.backward] = object.title;
     this.changed();
   }
 
