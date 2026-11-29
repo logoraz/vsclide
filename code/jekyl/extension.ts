@@ -102,14 +102,6 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(output);
 
   const prepare = dependencies(context, output);
-  // Install the Lisp dependencies as soon as the extension is active,
-  // not at the first mREPL: the reader needs clide at once. Whichever
-  // comes first does the work; the others wait for it.
-  void prepare().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
-    output.appendLine(`;; ${message}`);
-    void vscode.window.showErrorMessage(`VSCLIDE: ${message}`);
-  });
   const session = new Session(async () => {
     await prepare();
     return clideLaunch(launchContext(context, output));
@@ -118,6 +110,16 @@ export function activate(context: vscode.ExtensionContext): void {
     await prepare();
     const launch = launchContext(context, output);
     return slynkLaunch(launch, await findSlynk(clideDirectory(launch)));
+  });
+
+  // Install the Lisp dependencies and start clide as soon as the
+  // extension is active, not at the first mREPL: the reader colours
+  // and completes from the start. Whichever needs the install first
+  // does the work; the others wait for it. A failure is shown at once.
+  void session.ensure().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine(`;; ${message}`);
+    void vscode.window.showErrorMessage(`VSCLIDE: ${message}`);
   });
 
   const status = new Status(ide);

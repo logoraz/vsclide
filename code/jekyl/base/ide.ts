@@ -888,9 +888,10 @@ export class Ide {
 
   /**
    * Return what each part of TEXT is, as clide's reader finds it, with
-   * FEATURES deciding #+ and #-. Unlike documentSymbols this never
-   * starts clide, as colouring a file is no reason to; it returns
-   * undefined while clide is not running, and when it cannot answer.
+   * FEATURES deciding #+ and #-. Unlike documentSymbols this does not
+   * start clide, which the extension starts when it activates; it
+   * returns undefined while clide is not running, and when it cannot
+   * answer.
    */
   async documentTokens(
     text: string,
