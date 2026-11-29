@@ -16,7 +16,7 @@ type Outgoing =
   | { type: "reconnect"; group: number }
   | { type: "dismiss"; group: number }
   | { type: "disconnect"; group: number }
-
+  | { type: "split"; replId: number }
   | { type: "close"; replId: number }
   | { type: "inspect"; replId: number; entry: number; value: number };
 
@@ -33,6 +33,8 @@ interface ReplTab {
   connectionId: number;
   replId: number;
   title: string;
+  /** The page's number of the REPL this one was split from, if any. */
+  splitWith?: number;
 }
 
 /**
@@ -62,6 +64,8 @@ export class ReplView implements vscode.WebviewViewProvider {
   private creating: Promise<void> = Promise.resolve();
   /** The connection a REPL is being created on, or undefined. */
   private adopting: number | undefined;
+  /** The REPL being split, while its new neighbour is created. */
+  private splitting: number | undefined;
   private sylvesters: string | undefined | null = null;
   private banner = "";
   /** False until the page has loaded; messages wait in QUEUE. */
@@ -161,6 +165,30 @@ export class ReplView implements vscode.WebviewViewProvider {
     connection.syncReplPackage(tab.replId, wanted).catch(() => undefined);
   }
 
+  /**
+   * Open a new REPL beside the one with page number ID, on its
+   * connection, and show the two side by side.
+   */
+  split(id: number): Promise<void> {
+    const tab = this.repls.get(id);
+    const connection = tab && this.ide.get(tab.connectionId);
+    if (!connection) return Promise.resolve();
+    this.creating = this.creating.then(async () => {
+      this.splitting = id;
+      try {
+        await this.createOne(connection);
+      } finally {
+        this.splitting = undefined;
+      }
+    });
+    return this.creating;
+  }
+
+  /** Split the active REPL. */
+  async splitActive(): Promise<void> {
+    if (this.active !== undefined) await this.split(this.active);
+  }
+
   /** Close the active REPL. */
   async closeActive(): Promise<void> {
     if (this.active !== undefined) await this.close(this.active);
@@ -225,6 +253,7 @@ export class ReplView implements vscode.WebviewViewProvider {
     this.post({ type: "remove", replId: id });
     if (this.active === id) this.active = [...this.repls.keys()].pop();
     this.post({ type: "select", replId: this.active });
+    this.announceCount();
     await this.ide
       .get(tab.connectionId)
       ?.closeRepl(tab.replId)
@@ -317,10 +346,24 @@ export class ReplView implements vscode.WebviewViewProvider {
     this.lastTab.delete(id);
     this.endpoints.delete(id);
     this.post({ type: "ungroup", group: id });
+    this.announceCount();
     if (this.active !== undefined && !this.repls.has(this.active)) {
       this.active = [...this.repls.keys()].pop();
       this.post({ type: "select", replId: this.active });
     }
+  }
+
+  /**
+   * Say whether there are several REPLs, as a context key: with one the
+   * panel's title bar has the buttons to split and close it, and with
+   * several the tabs have them, as in the terminal.
+   */
+  private announceCount(): void {
+    void vscode.commands.executeCommand(
+      "setContext",
+      "vsclide.severalRepls",
+      this.repls.size > 1,
+    );
   }
 
   /** Tell the page whether several connections are open. */
@@ -352,7 +395,9 @@ export class ReplView implements vscode.WebviewViewProvider {
       connectionId: connection.id,
       replId,
       title: `mREPL ${count}`,
+      splitWith: this.splitting,
     });
+    this.announceCount();
     this.active = id;
     this.remember(id);
     this.announce(id);
@@ -373,6 +418,7 @@ export class ReplView implements vscode.WebviewViewProvider {
       title: tab.title,
       group: tab.connectionId,
       groupName: this.groupName(tab.connectionId),
+      splitWith: tab.splitWith,
     });
   }
 
@@ -411,6 +457,9 @@ export class ReplView implements vscode.WebviewViewProvider {
           if (tab) this.ide.setActive(tab.connectionId);
           break;
         }
+        case "split":
+          await this.split(message.replId);
+          break;
         case "close":
           await this.close(message.replId);
           break;
@@ -590,11 +639,14 @@ export class ReplView implements vscode.WebviewViewProvider {
          font-size: var(--vscode-editor-font-size);
          color: var(--vscode-editor-foreground); }
   #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  #transcripts { flex: 1; position: relative; min-height: 0; }
-  .transcript { position: absolute; inset: 0; overflow-y: auto;
-                padding: 4px 8px; white-space: pre-wrap;
-                word-break: break-word; display: none; }
-  .transcript.active { display: block; }
+  #panes { flex: 1; display: flex; min-height: 0; min-width: 0; }
+  .pane { display: none; flex: 1; flex-direction: column; min-width: 0;
+          min-height: 0; }
+  .pane.shown { display: flex; }
+  .pane.shown ~ .pane.shown { border-left: 1px solid
+                              var(--vscode-panel-border); }
+  .transcript { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px;
+                white-space: pre-wrap; word-break: break-word; }
   .input { color: var(--vscode-terminal-ansiGreen); }
   .value { color: var(--vscode-terminal-ansiCyan); }
   .value.inspectable { cursor: pointer; width: fit-content; }
@@ -603,14 +655,14 @@ export class ReplView implements vscode.WebviewViewProvider {
   .banner { color: #ff69b4; }
   .notice { color: var(--vscode-descriptionForeground); }
   .notice { font-style: italic; }
-  #bar { display: flex; align-items: flex-start; gap: 6px; padding: 4px 8px;
+  .bar { display: flex; align-items: flex-start; gap: 6px; padding: 4px 8px;
          border-top: 1px solid var(--vscode-panel-border); }
-  #prompt { padding-top: 3px; color: var(--vscode-terminal-ansiGreen);
+  .prompt { padding-top: 3px; color: var(--vscode-terminal-ansiGreen);
             white-space: nowrap; }
-  #input { flex: 1; resize: none; height: 2.6em; font: inherit;
-           color: var(--vscode-input-foreground);
-           background: var(--vscode-input-background);
-           border: 1px solid var(--vscode-input-border, transparent); }
+  .input-line { flex: 1; min-width: 0; resize: none; height: 2.6em;
+                font: inherit; color: var(--vscode-input-foreground);
+                background: var(--vscode-input-background);
+                border: 1px solid var(--vscode-input-border, transparent); }
   #tabs { display: none; width: 160px; flex-direction: column;
           border-left: 1px solid var(--vscode-panel-border);
           overflow-y: auto; font-family: var(--vscode-font-family);
@@ -631,27 +683,23 @@ export class ReplView implements vscode.WebviewViewProvider {
                                 transparent);
                 white-space: nowrap; overflow: hidden; }
   .group-name .name { overflow: hidden; text-overflow: ellipsis; flex: 1; }
-  .group-name .actions { display: flex; gap: 6px; }
-  .group-name .actions.live { visibility: hidden; }
-  .group-name:hover .actions.live { visibility: visible; }
-  .group-name .action { padding: 0 2px; }
-  .group-name .action:hover {
-    background: var(--vscode-toolbar-hoverBackground); }
   .group-name .chevron { flex: none; transition: transform 0.1s; }
   .group:not(.collapsed) .chevron { transform: rotate(90deg); }
   .group-name.ended .name { opacity: 0.5; }
   .group-name.current .name::before { content: "\\25cf\\a0"; }
+  .actions { display: flex; gap: 2px; flex: none; visibility: hidden; }
+  .group-name:hover .actions, .tab:hover .actions { visibility: visible; }
+  .action { display: flex; align-items: center; padding: 1px 3px;
+            border-radius: 3px; }
+  .action:hover { background: var(--vscode-toolbar-hoverBackground); }
   .tab { display: flex; align-items: center; justify-content: space-between;
-         padding: 3px 8px; cursor: pointer; }
+         gap: 4px; padding: 3px 8px; cursor: pointer; }
+  .tab .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                flex: 1; }
   .tab:hover { background: var(--vscode-list-hoverBackground); }
+  .tab.together { background: var(--vscode-list-inactiveSelectionBackground); }
   .tab.active { background: var(--vscode-list-activeSelectionBackground);
                 color: var(--vscode-list-activeSelectionForeground); }
-  .tab .close { visibility: hidden; padding: 0 4px; }
-  .tab:hover .close, .tab.active .close { visibility: visible; }
-  .tab .close:hover, .group-name .actions.live .action:hover {
-    color: var(--vscode-errorForeground);
-    background: color-mix(in srgb, var(--vscode-errorForeground) 25%,
-                          transparent); }
   button { color: var(--vscode-button-foreground);
            background: var(--vscode-button-background); border: none;
            padding: 4px 8px; cursor: pointer; }
@@ -661,13 +709,7 @@ export class ReplView implements vscode.WebviewViewProvider {
 </head>
 <body>
 <div id="main">
-  <div id="transcripts"><div id="empty">No mREPL open. Use + above.</div></div>
-  <div id="bar">
-    <span id="prompt">CL-USER&gt;</span>
-    <textarea id="input" spellcheck="false" disabled
-      placeholder="Enter evaluates; Shift+Enter adds a line"></textarea>
-    <button id="interrupt" title="Interrupt (Ctrl+C)">Interrupt</button>
-  </div>
+  <div id="panes"><div id="empty">No mREPL open. Use + above.</div></div>
 </div>
 <div id="tabs"></div>
 <script nonce="${nonce}" src="${script}"></script>

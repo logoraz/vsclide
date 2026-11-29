@@ -20,6 +20,8 @@ type Incoming =
       title: string;
       group: number;
       groupName: string;
+      /** The REPL this one was split from, shown beside it. */
+      splitWith?: number;
     }
   | {
       type: "group";
@@ -52,8 +54,14 @@ interface ReplValue {
 interface Repl {
   title: string;
   group: number;
+  /** Holds the transcript and the input line; shown with its split. */
+  pane: HTMLElement;
   transcript: HTMLElement;
   tab: HTMLElement;
+  input: HTMLTextAreaElement;
+  promptLabel: HTMLElement;
+  /** REPLs with the same split are shown side by side. */
+  split: number | undefined;
   prompt: string;
   entries: string[];
   position: number;
@@ -63,11 +71,8 @@ interface Repl {
 }
 
 const vscode = acquireVsCodeApi();
-const transcripts = document.getElementById("transcripts") as HTMLElement;
+const panes = document.getElementById("panes") as HTMLElement;
 const tabs = document.getElementById("tabs") as HTMLElement;
-const input = document.getElementById("input") as HTMLTextAreaElement;
-const promptLabel = document.getElementById("prompt") as HTMLElement;
-const interrupt = document.getElementById("interrupt") as HTMLButtonElement;
 const empty = document.getElementById("empty") as HTMLElement;
 const emptyText = empty.textContent ?? "";
 
@@ -129,23 +134,28 @@ function append(repl: Repl, className: string, text: string): void {
   repl.transcript.scrollTop = repl.transcript.scrollHeight;
 }
 
-/** Make REPL ID the active one: show its transcript, prompt and draft. */
+/** The number the next split of the page gets. */
+let nextSplit = 1;
+
+/**
+ * Make REPL ID the active one: show its pane, and beside it the panes
+ * it was split with, and put the cursor in its input.
+ */
 function select(id: number | undefined): void {
-  const previous = active === undefined ? undefined : repls.get(active);
-  if (previous) previous.draft = input.value;
   active = id !== undefined && repls.has(id) ? id : undefined;
-  for (const [replId, repl] of repls) {
-    const on = replId === active;
-    repl.transcript.classList.toggle("active", on);
-    repl.tab.classList.toggle("active", on);
-  }
   const repl = active === undefined ? undefined : repls.get(active);
-  input.disabled = repl === undefined;
+  for (const [replId, other] of repls) {
+    const shown =
+      repl !== undefined &&
+      (replId === active ||
+        (repl.split !== undefined && other.split === repl.split));
+    other.pane.classList.toggle("shown", shown);
+    other.tab.classList.toggle("active", replId === active);
+    other.tab.classList.toggle("together", shown && replId !== active);
+  }
   empty.style.display = repl === undefined ? "block" : "none";
-  promptLabel.textContent = repl?.prompt ?? "";
-  input.value = repl?.draft ?? "";
   tabs.classList.toggle("shown", repls.size > 1 || multi);
-  if (repl) input.focus();
+  if (repl) repl.input.focus();
 }
 
 /**
@@ -254,51 +264,142 @@ function groupOf(group: number, name: string): Group {
   return made;
 }
 
-/** Add the tab and transcript of a new REPL, under its group. */
-function add(id: number, title: string, group: number, name: string): void {
+/** Return a button for a tab: an icon, shown on hover, doing ACTION. */
+function tabButton(
+  title: string,
+  icon: SVGElement,
+  action: () => void,
+): HTMLElement {
+  const button = document.createElement("span");
+  button.className = "action";
+  button.title = title;
+  button.appendChild(icon);
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    action();
+  });
+  return button;
+}
+
+/** Return an icon of strokes PATHS, so no icon font is needed. */
+function strokeIcon(...paths: string[]): SVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of paths) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+/** Add the tab and pane of a new REPL, under its group. */
+function add(
+  id: number,
+  title: string,
+  group: number,
+  name: string,
+  splitWith?: number,
+): void {
   if (repls.has(id)) return;
+  const pane = document.createElement("div");
+  pane.className = "pane";
   const transcript = document.createElement("div");
   transcript.className = "transcript";
-  transcripts.appendChild(transcript);
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  const promptLabel = document.createElement("span");
+  promptLabel.className = "prompt";
+  promptLabel.textContent = "CL-USER>";
+  const input = document.createElement("textarea");
+  input.className = "input-line";
+  input.spellcheck = false;
+  input.placeholder = "Enter evaluates; Shift+Enter adds a line";
+  const interrupt = document.createElement("button");
+  interrupt.textContent = "Interrupt";
+  interrupt.title = "Interrupt (Ctrl+C)";
+  bar.append(promptLabel, input, interrupt);
+  pane.append(transcript, bar);
+  panes.appendChild(pane);
 
   const tab = document.createElement("div");
   tab.className = "tab";
   const label = document.createElement("span");
+  label.className = "label";
   label.textContent = title;
-  const close = document.createElement("span");
-  close.className = "close";
-  close.textContent = "×";
-  close.title = "Close";
-  tab.append(label, close);
+  const actions = document.createElement("span");
+  actions.className = "actions";
+  actions.append(
+    tabButton(
+      "Split",
+      strokeIcon("M2.5 2.5h11v11h-11z", "M8 2.5v11"),
+      () => vscode.postMessage({ type: "split", replId: id }),
+    ),
+    tabButton(
+      "Close",
+      strokeIcon("M2.5 4h11", "M6 4V2.5h4V4", "M4 4l.7 9.5h6.6L12 4"),
+      () => vscode.postMessage({ type: "close", replId: id }),
+    ),
+  );
+  tab.append(label, actions);
   groupOf(group, name).body.appendChild(tab);
-  tab.addEventListener("click", () => {
-    select(id);
-    vscode.postMessage({ type: "select", replId: id });
-  });
-  close.addEventListener("click", (event) => {
-    event.stopPropagation();
-    vscode.postMessage({ type: "close", replId: id });
-  });
+  tab.addEventListener("click", () => activate(id));
 
-  repls.set(id, {
+  const origin = splitWith === undefined ? undefined : repls.get(splitWith);
+  let split: number | undefined;
+  if (origin) {
+    origin.split ??= nextSplit++;
+    split = origin.split;
+  }
+  const repl: Repl = {
     title,
     group,
+    pane,
     transcript,
     tab,
+    input,
+    promptLabel,
+    split,
     prompt: "CL-USER>",
     entries: [],
     position: 0,
     draft: "",
     greeting: true,
-  });
+  };
+  repls.set(id, repl);
+
+  // Clicking or typing in a pane makes it the active one.
+  for (const type of ["focusin", "mousedown"]) {
+    pane.addEventListener(type, () => {
+      if (active !== id) activate(id);
+    });
+  }
+  input.addEventListener("keydown", (event) => keydown(event, id, repl));
+  interrupt.addEventListener("click", () =>
+    vscode.postMessage({ type: "interrupt", replId: id }),
+  );
   select(id);
+}
+
+/** Make REPL ID the active one, and tell the extension. */
+function activate(id: number): void {
+  select(id);
+  vscode.postMessage({ type: "select", replId: id });
 }
 
 /** Remove the tab and transcript of REPL ID. */
 function remove(id: number): void {
   const repl = repls.get(id);
   if (!repl) return;
-  repl.transcript.remove();
+  repl.pane.remove();
   repl.tab.remove();
   repls.delete(id);
   const group = groups.get(repl.group);
@@ -309,35 +410,34 @@ function remove(id: number): void {
   if (active === id) active = undefined;
 }
 
-/** Send the contents of the input box to the active REPL. */
-function submit(): void {
-  const repl = active === undefined ? undefined : repls.get(active);
-  const text = input.value;
-  if (!repl || active === undefined || text.trim() === "") return;
+/** Send the contents of the input box of REPL ID to it. */
+function submit(id: number, repl: Repl): void {
+  const text = repl.input.value;
+  if (text.trim() === "") return;
   append(repl, "input", `${repl.prompt} ${text}`);
   repl.greeting = false;
   repl.entries.push(text);
   repl.position = repl.entries.length;
-  input.value = "";
+  repl.input.value = "";
   repl.draft = "";
-  vscode.postMessage({ type: "send", replId: active, text });
+  vscode.postMessage({ type: "send", replId: id, text });
 }
 
 /** Step through the history: DIRECTION is -1 for older, 1 for newer. */
 function recall(repl: Repl, direction: number): void {
   const end = repl.entries.length;
-  if (repl.position === end) repl.draft = input.value;
+  if (repl.position === end) repl.draft = repl.input.value;
   repl.position = Math.max(0, Math.min(end, repl.position + direction));
-  input.value =
+  repl.input.value =
     repl.position === end ? repl.draft : repl.entries[repl.position];
 }
 
-input.addEventListener("keydown", (event) => {
-  const repl = active === undefined ? undefined : repls.get(active);
-  if (!repl || active === undefined) return;
+/** Handle a key in the input box of REPL ID. */
+function keydown(event: KeyboardEvent, id: number, repl: Repl): void {
+  const { input } = repl;
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    submit();
+    submit(id, repl);
   } else if (event.key === "ArrowUp" && input.selectionStart === 0) {
     event.preventDefault();
     recall(repl, -1);
@@ -348,15 +448,9 @@ input.addEventListener("keydown", (event) => {
     event.preventDefault();
     recall(repl, 1);
   } else if (event.key === "c" && event.ctrlKey) {
-    vscode.postMessage({ type: "interrupt", replId: active });
+    vscode.postMessage({ type: "interrupt", replId: id });
   }
-});
-
-interrupt.addEventListener("click", () => {
-  if (active !== undefined) {
-    vscode.postMessage({ type: "interrupt", replId: active });
-  }
-});
+}
 
 /** Return the REPLs a message is for: the one named, else all. */
 function targets(replId: number | undefined): Repl[] {
@@ -369,7 +463,13 @@ window.addEventListener("message", (event: MessageEvent<Incoming>) => {
   const message = event.data;
   switch (message.type) {
     case "add":
-      add(message.replId, message.title, message.group, message.groupName);
+      add(
+        message.replId,
+        message.title,
+        message.group,
+        message.groupName,
+        message.splitWith,
+      );
       break;
     case "active":
       activeGroup = message.group;
@@ -412,9 +512,7 @@ window.addEventListener("message", (event: MessageEvent<Incoming>) => {
     case "prompt":
       targets(message.replId).forEach((repl) => {
         repl.prompt = message.text;
-        if (repls.get(active ?? -1) === repl) {
-          promptLabel.textContent = message.text;
-        }
+        repl.promptLabel.textContent = message.text;
       });
       break;
     case "values":

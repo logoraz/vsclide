@@ -452,6 +452,9 @@ export function registerCommands(
     ),
     register("newRepl", () => guarded(context, () => context.repl.create())),
     register("newReplOn", () => guarded(context, () => newReplOn(context))),
+    register("splitRepl", () =>
+      guarded(context, () => context.repl.splitActive()),
+    ),
     register("closeRepl", () =>
       guarded(context, () => context.repl.closeActive()),
     ),

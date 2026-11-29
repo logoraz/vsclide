@@ -118,6 +118,11 @@
         "icon": "$(chevron-down)"
       },
       {
+        "command": "vsclide.splitRepl",
+        "title": "VSCLIDE: Split mREPL",
+        "icon": "$(split-horizontal)"
+      },
+      {
         "command": "vsclide.closeRepl",
         "title": "VSCLIDE: Close mREPL",
         "icon": "$(trash)"
@@ -601,14 +606,19 @@
           "group": "navigation@2"
         },
         {
-          "command": "vsclide.clearRepl",
-          "when": "view == vsclide.mrepl",
+          "command": "vsclide.splitRepl",
+          "when": "view == vsclide.mrepl && !vsclide.severalRepls",
           "group": "navigation@3"
         },
         {
-          "command": "vsclide.closeRepl",
+          "command": "vsclide.clearRepl",
           "when": "view == vsclide.mrepl",
           "group": "navigation@4"
+        },
+        {
+          "command": "vsclide.closeRepl",
+          "when": "view == vsclide.mrepl && !vsclide.severalRepls",
+          "group": "navigation@5"
         }
       ]
     },
