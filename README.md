@@ -1,11 +1,13 @@
 # :VSCLIDE
 
-A full-powered Common Lisp IDE for VS Code, built on slynk: it talks to
-a running Lisp the way SLY does, to the one it starts or to any slynk
-server you attach to.
+A full-powered Common Lisp IDE for VS Code, comes with its
+own Common Lisp reader (via Eclector) and the mighty power
+of the Lisp image via Slynk if you so choose. Brings the
+Emacs Sly experience to VS Code.
 
-> **Status:** early development, version 0.3.0. Install it from a VSIX
-> you build yourself (below); there is no marketplace release yet.
+
+> **Status:** early development, version 0.3.1 is now available
+> on the VS Code Extension Marketplace and the Open VSX Registry.
 
 <p align="center">
   <img src="docs/images/screen-sylvester.png"
@@ -19,34 +21,35 @@ server you attach to.
 
 ## Features
 
-- **Several connections:** start a Lisp, attach to running slynk servers
-  (Nyxt, say) as `sly-connect` does, and keep them all at once; one is
-  active and serves evaluation, completion and the rest
+- **Lisp Omniscient** features a Common Lisp reader, so `:VSCLIDE`
+  intimately knows and understands core Lisp without needing to be
+  connected to a Lisp image. This is powered by
+  [Eclector](https://github.com/s-expressionists/Eclector).
+- **Multiple Connections:** start a Lisp, attach to running slynk servers
+  (Emacs, Nyxt, Lem, etc.) as `sly-connect` does, and keep them all at once;
+  one is active and serves evaluation, completion and the rest
 - **mREPL:** a REPL panel with several REPLs, grouped by connection,
   that you can split side by side as in the terminal; values are
   clickable and open the inspector
-- **Evaluate and compile:** top-level form, last expression, selection,
+- **Evaluate and Compile:** top-level form, last expression, selection,
   form or whole file, with compiler notes in the Problems panel
-- **Completion, signature help and go to definition:** from the running
+- **Completion, Signature help and Go-to-Definition:** from the running
   Lisp; completion can also work from the symbols of the file alone, with
   no Lisp running
-- **Debugger and inspector:** a side panel with restarts, frames, stepping
+- **Debugger and Inspector:** a side panel with restarts, frames, stepping
   and source locations; every open level and every inspected object is a
   click away, on each connection
 - **Stickers:** SLY's stickers; mark forms, record values, replay them
 - **Breakpoints:** the gutter's, on top of stickers
 - **Indentation:** Emacs-style Tab and Enter, from the rules of the macros
   your Lisp has loaded
-- **Syntax highlighting:** its own grammar; your theme stays as it is.
-  On top of it [Eclector](https://github.com/s-expressionists/Eclector),
-  a Common Lisp reader, reads your code as the Lisp would, so
+- **Syntax Highlighting:** its own grammar; your theme stays as it is.
+  In addition, the Eclector arm reads your code and provides
   definitions and their names, parameters and where they are used, calls,
-  and what `#+` and `#-` remove for your Lisp's features are told apart
-  even in code that does not compile yet; macros your Lisp has loaded
-  are coloured like the standard ones
+  reader macros (`#+` and `#-`) without code compilation. Full syntax
+  highlighting is powered once connected to Slynk.
 - **Key bindings:** a VS Code style set and an SLY and Emacs set
 - **Linux & Windows:** the same extension and the same Lisp side on both
-
 
 ## How it works
 
@@ -63,7 +66,6 @@ You bring your own Lisp implementation. VSCLIDE speaks slynk only; a
 swank (SLIME) server is not supported. See
 [docs/architecture.md](docs/architecture.md) for the design.
 
-
 ## Dependencies
 
 Direct dependencies:
@@ -77,10 +79,12 @@ Direct dependencies:
 
 VSCLIDE runs on Linux and on Windows.
 
-
 ## Install
 
-Build a VSIX and install it; no marketplace release exists yet:
+Install from the VS Code Extension Marketplace or Open VSX Registry.
+
+If you want the latest development you can build a VSIX and
+install it:
 
 ```sh
 npm install
@@ -88,10 +92,10 @@ npm run package
 codium --install-extension vsclide-*.vsix   # or: code
 ```
 
-The first time Lisp is needed, the extension runs `ocicl install` in
-its own `code/clide` folder, which fetches the pinned dependencies,
-slynk included; set `vsclide.ocicl.command` if `ocicl` is not on your
-`PATH`. It runs again only when the pins change.
+When it activates, for instance on opening a Lisp file, the extension
+runs `ocicl install` in its own `code/clide` folder, which fetches the
+pinned dependencies, slynk included; set `vsclide.ocicl.command` if
+`ocicl` is not on your `PATH`. It runs again only when the pins change.
 
 ## Quick start
 
@@ -108,7 +112,6 @@ Development Host. Open a `.lisp` file there and evaluate a form; the
 first evaluation starts Lisp, or run `VSCLIDE: Connect`.
 [docs/contributing.md](docs/contributing.md) has the details.
 
-
 ## Usage
 
 - Every command is in the palette under `VSCLIDE:`.
@@ -123,28 +126,26 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   [docs/keybindings.md](docs/keybindings.md).
 - Settings, all under `vsclide.`:
 
-  | Setting | Controls |
-  | --- | --- |
-  | `lisp.command` | the Lisp executable (default `sbcl`) |
-  | `keymap` | the key set: `auto`, `vscode` or `emacs` |
-  | `repl.*` | opening on connect, Sylvester's art, package sync |
-  | `completion.*` | the completion source (`slynk` or `document`), limit and documentation |
-  | `highlighting.*` | the reader's colours, loaded macros, `#+`/`#-` forms |
-  | `definitions.enabled` | go to definition |
-  | `references.*` | find all references, and which kinds it searches |
-  | `diagnostics.*` | compiler notes in the editor |
-  | `signatureHelp.*` | the lambda list popup |
-  | `stickers.autoRefresh` | fetching recordings after code runs |
+  | Setting                | Controls                                                               |
+  | ---------------------- | ---------------------------------------------------------------------- |
+  | `lisp.command`         | the Lisp executable (default `sbcl`)                                   |
+  | `keymap`               | the key set: `auto`, `vscode` or `emacs`                               |
+  | `repl.*`               | opening on connect, Sylvester's art, package sync                      |
+  | `completion.*`         | the completion source (`slynk` or `document`), limit and documentation |
+  | `highlighting.*`       | the reader's colours, loaded macros, `#+`/`#-` forms                   |
+  | `definitions.enabled`  | go to definition                                                       |
+  | `references.*`         | find all references, and which kinds it searches                       |
+  | `diagnostics.*`        | compiler notes in the editor                                           |
+  | `signatureHelp.*`      | the lambda list popup                                                  |
+  | `stickers.autoRefresh` | fetching recordings after code runs                                    |
 
 VSCLIDE never changes your settings.
-
 
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): the design
 - [docs/keybindings.md](docs/keybindings.md): the key bindings
 - [docs/contributing.md](docs/contributing.md): building and contributing
-
 
 ## License
 

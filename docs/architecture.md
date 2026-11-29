@@ -1,7 +1,7 @@
 # vsclide: Architecture
 
 A Common Lisp IDE for VS Code (`:VSCLIDE`). The user supplies the Lisp
-(SBCL today); the extension changes none of the user's settings.
+(SBCL currently); the extension changes none of the user's settings.
 
 ## Two parts
 
@@ -80,8 +80,8 @@ Three sources of knowledge about the code, in order of precedence:
 Rules:
 
 - Slynk beats eclector beats the static fallback
-- Colouring a file never starts clide; reader tokens appear once it
-  runs
+- clide starts when the extension activates, so reader colours and
+  document completion are there from the start
 - Knowledge of forms is data: `lib/forms.lisp` maps a form's name to
   its role and shape; the walker knows no names, so supporting a
   library is one `define-forms` line
