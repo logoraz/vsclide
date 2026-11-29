@@ -8,13 +8,15 @@
                "trivial-gray-streams"
                "flexi-streams"
                "usocket"
-               "com.inuoe.jzon")
+               "com.inuoe.jzon"
+               "eclector")
   :components ((:module "lib"
                 :pathname "lib"
                 :components ((:file "ansi-color")
                              (:file "jsonrpc")
                              (:file "slynk-wire")
-                             (:file "parent")))
+                             (:file "parent")
+                             (:file "reader")))
                (:module "base"
                 :pathname "base"
                 :depends-on ("lib")
