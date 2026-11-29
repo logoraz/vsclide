@@ -324,3 +324,23 @@ test("each connection keeps its own rules", () => {
   rules.select(1);
   assert.equal(rules.hasLive("with-locutus"), false);
 });
+
+test("a list after a keyword on its own line is flush with it", () => {
+  stable(`(defsystem "foo"
+  :components
+  ((:module "base"
+    :components
+    ((:file "x")
+     (:file "y")))
+   (:file "z")))`);
+});
+
+test("keyword pairs of a system line up and nest", () => {
+  stable(`(defsystem "foo"
+  :depends-on ("a"
+               "b")
+  :components ((:module "base"
+                :components ((:file "x")
+                             (:file "y")))
+               (:file "z")))`);
+});

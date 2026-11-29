@@ -364,7 +364,6 @@ class Calculation {
     if (after >= text.length || text[after] === "\n" || text[after] === ";") {
       return open + 1;
     }
-    if (inner.items.length >= 2) return columnOf(text, inner.items[1].start);
     const head = inner.items[0];
     const end = skipBlanks(text, head.end);
     return text[end] === ";" ? columnOf(text, head.end) + 1 : undefined;
