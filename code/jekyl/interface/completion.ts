@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { Ide } from "../base/ide";
 import { Completion, tidyDocumentation } from "../base/language";
+import { Features } from "../lib/features";
 import {
   DocumentSymbol,
   contextAt,
@@ -83,10 +84,19 @@ export class CompletionProvider implements vscode.CompletionItemProvider {
 
   /** The symbols clide found, for the document version they are of. */
   private cached:
-    | { uri: string; version: number; symbols: DocumentSymbol[] }
+    | {
+        uri: string;
+        version: number;
+        features: string;
+        symbols: DocumentSymbol[];
+      }
     | undefined;
 
-  constructor(private readonly ide: Ide) {}
+  /** FEATURES are those of the connected image; they decide #+ and #-. */
+  constructor(
+    private readonly ide: Ide,
+    private readonly features: Features,
+  ) {}
 
   async provideCompletionItems(
     document: vscode.TextDocument,
@@ -170,20 +180,32 @@ export class CompletionProvider implements vscode.CompletionItemProvider {
 
   /**
    * The symbols of DOCUMENT, from clide's reader, once per version of
-   * the text. While clide is not up, or cannot answer, the words of the
+   * the text and set of features. While clide is not up, or cannot answer, the words of the
    * text stand in, and are not kept.
    */
   private async symbolsOf(
     document: vscode.TextDocument,
   ): Promise<DocumentSymbol[]> {
     const uri = document.uri.toString();
+    const names = this.features.list;
+    const features = (names ?? []).join(" ");
     const cached = this.cached;
-    if (cached && cached.uri === uri && cached.version === document.version) {
+    if (
+      cached &&
+      cached.uri === uri &&
+      cached.version === document.version &&
+      cached.features === features
+    ) {
       return cached.symbols;
     }
-    const symbols = await this.ide.documentSymbols(document.getText());
+    // Without an image the features are not known, and clide goes by its
+    // own Lisp's.
+    const symbols = await this.ide.documentSymbols(
+      document.getText(),
+      names,
+    );
     if (!symbols) return plainSymbols(wordsIn(document.getText()));
-    this.cached = { uri, version: document.version, symbols };
+    this.cached = { uri, version: document.version, features, symbols };
     return symbols;
   }
 

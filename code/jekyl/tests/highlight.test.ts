@@ -83,6 +83,15 @@ test("reader syntax does not confuse the scan", () => {
   assert.deepEqual(found(text, ["my-with", "point"]), ["macro:my-with"]);
 });
 
+test("features list what the image reported, or nothing", () => {
+  const features = new Features();
+  assert.equal(features.list, undefined);
+  features.set(["SBCL", ":x86-64"]);
+  assert.deepEqual(features.list?.sort(), ["sbcl", "x86-64"]);
+  features.clear();
+  assert.equal(features.list, undefined);
+});
+
 test("spans are split at line ends", () => {
   const text = "ab\n#+nil (a\n  b)\nc";
   const spans = scan(text, () => false, new Features());

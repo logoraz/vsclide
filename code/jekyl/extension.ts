@@ -153,7 +153,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerHoverProvider(LISP, stickers),
     vscode.languages.registerCompletionItemProvider(
       LISP,
-      new CompletionProvider(ide),
+      new CompletionProvider(ide, highlighting.features),
       ...CompletionProvider.triggerCharacters,
     ),
     vscode.languages.registerDefinitionProvider(

@@ -40,6 +40,11 @@ export class Features {
     this.names = undefined;
   }
 
+  /** The names the image reported, lower case, or undefined when none. */
+  get list(): string[] | undefined {
+    return this.names && [...this.names];
+  }
+
   /** Return whether an image has reported its features. */
   get known(): boolean {
     return this.names !== undefined;
