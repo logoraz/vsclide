@@ -50,7 +50,8 @@ function launchContext(
  * Return a function that makes sure the Lisp dependencies of clide are
  * installed, once: a development checkout has its own, so only an
  * installed extension runs ocicl, with a progress notice. A failed
- * install is tried again the next time.
+ * install is tried again the next time; activation starts it, and the
+ * first use of clide waits for it.
  */
 function dependencies(
   context: vscode.ExtensionContext,
@@ -101,6 +102,14 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(output);
 
   const prepare = dependencies(context, output);
+  // Install the Lisp dependencies as soon as the extension is active,
+  // not at the first mREPL: the reader needs clide at once. Whichever
+  // comes first does the work; the others wait for it.
+  void prepare().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine(`;; ${message}`);
+    void vscode.window.showErrorMessage(`VSCLIDE: ${message}`);
+  });
   const session = new Session(async () => {
     await prepare();
     return clideLaunch(launchContext(context, output));
