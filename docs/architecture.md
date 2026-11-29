@@ -32,8 +32,9 @@ vsclide/
 │   │   ├── ocicl.csv         pinned dependencies
 │   │   ├── base/             server, slynk-client, ide, location,
 │   │   │                     stickers, debugger, inspector, language,
-│   │   │                     compiler
-│   │   ├── lib/              ansi-color, jsonrpc, parent, slynk-wire
+│   │   │                     compiler, indentation, document
+│   │   ├── lib/              ansi-color, jsonrpc, parent, slynk-wire,
+│   │   │                     reader, lexicon, forms, tokens
 │   │   └── tests/
 │   └── jekyl/                TypeScript side (extension host)
 │       ├── tsconfig.json     type-check only (noEmit)
@@ -43,7 +44,7 @@ vsclide/
 │       ├── lib/              jsonrpc, forms, source-location,
 │       │                     completion, notes, signature, stickers,
 │       │                     keymap, sylvester, indent*, features,
-│       │                     highlight
+│       │                     highlight, tokens
 │       ├── interface/        everything that touches the VS Code API
 │       ├── webview/          page scripts of the REPL and debugger
 │       │                     (own tsconfig, DOM)
@@ -124,6 +125,49 @@ vsclide/
   `base/server.lisp` (server struct, dispatch, handshake, lifecycle),
   `clide.lisp` (`main`)
 - The server is a struct with named functions and no special variables
+
+### The reader and the document methods
+
+- Not everything needs an image: `lib/reader.lisp` reads Lisp text with
+  eclector's parse-result protocol, tolerant of incomplete and erroneous
+  input, and `base/document.lisp` serves what the text says as
+  `document/*` methods, which need no slynk connection
+- `scan` returns nodes (kind, start, end, children, detail) with exact
+  character ranges; skipped input, comments and the `#+`/`#-` branches
+  not taken, comes back as `:skipped` nodes. Symbols are never
+  interned (a keyword already known, else an uninterned symbol),
+  `*read-eval*` is nil, an unknown package reads as a plain symbol, an
+  unterminated list or string ends at the end of the text, and a form
+  the reader rejects is stepped over, so the scan always ends
+- `#+` and `#-` are decided against the features given, the image's
+  `*features*` when jekyl has them, else clide's own Lisp's
+- `document/symbols {text, features?}`: the distinct symbols with what a
+  definition makes of them (function, macro, variable, class, ...) and
+  how often they occur; the `document` completion mode uses it
+- `document/tokens {text, features?}`: what each part of the text is, as
+  typed tokens; offsets are in UTF-16 units as the editor counts. It
+  knows definitions and the names they define, parameters, locals and
+  local functions with their uses in scope, quoted data against code (a
+  comma goes back to code), call heads, loop keywords, strings with
+  their escapes, comments and feature expressions
+- Two arms, kept apart. The static arm is data: `lib/forms.lisp` is a
+  table from a form's name to its role (special, data, definer of a
+  function, variable, type or package, or binder) and its shape (what
+  follows the name, or how it binds), first what the standard names and
+  then what ASDF, alexandria, bordeaux-threads, FiveAM and cl-ppcre add;
+  `lib/lexicon.lisp` holds the plain words, lambda list keywords and the
+  words of `loop`. The reader arm, `lib/tokens.lisp`, walks the text and
+  asks the table what a head means; it knows no name. So colouring a
+  library's forms is a line in the table (`define-forms`), never a
+  change to the walker
+- Binding forms the reader scopes, by shape: `let`, `let*`,
+  `symbol-macrolet` and `prog` (`:let`); `dolist`, `dotimes`, the
+  `do-symbols` family and the `with-open-*` forms (`:simple`);
+  `multiple-value-bind`, `with-slots`, `with-accessors` (`:values`);
+  `destructuring-bind`; `lambda`; `flet` and `macrolet`, and `labels`
+  whose functions see each other; `do` and `do*`; `handler-case` and
+  `restart-case`; `handler-bind`; `with-gensyms`; and the variables of
+  `loop` (`for`, `as`, `with`, `into`, `using`)
 
 ### Slynk connection and the ide methods
 
@@ -223,13 +267,22 @@ vsclide/
   connection with its REPLs under it; the page names a REPL by a number
   of the extension's, since REPL ids repeat from one connection to the
   next
-- A live heading shows a power button while the pointer is over it, to
-  disconnect that connection, as `VSCLIDE: Disconnect` does; an ended
-  one is greyed, with buttons to reconnect or to drop its tabs. The tab
-  list is hidden while there is one connection with one REPL, so with
-  one connection the status bar disconnects it
+- As in the terminal, the buttons of a tab list show while the pointer
+  is over a row: a tab has split and close, a live heading a power
+  button to disconnect that connection, as `VSCLIDE: Disconnect` does,
+  and an ended heading, greyed, buttons to reconnect or to drop its
+  tabs. The tab list is hidden while there is one connection with one
+  REPL, so with one connection the status bar disconnects it
+- Split: `vsclide.splitRepl` (or the split button of a tab) opens a new
+  REPL on the same connection and shows the two side by side, each pane
+  with its own prompt, input and Interrupt button; panes that were split
+  together stay shown together, and clicking or typing in a pane makes
+  it the active one. The page keeps a split number for such REPLs; the
+  extension only says which REPL a new one was split from
 - Enter sends, Shift+Enter adds a line, Up and Down recall history;
-  Interrupt button and Ctrl+C; `view/title` buttons: new, clear, close
+  Interrupt button and Ctrl+C; `view/title` buttons: new, clear, and
+  split and close while there is one REPL (the `vsclide.severalRepls`
+  context key hides them once the tabs carry them, as in the terminal)
 - With several connections a chevron beside the new button
   (`vsclide.newReplOn`, shown by the `vsclide.severalConnections`
   context key) asks which connection and opens a REPL there, making it
@@ -420,23 +473,34 @@ vsclide/
 
 ## Highlighting beyond the grammar
 
-- Semantic tokens (`interface/highlight.ts`, scan in `lib/highlight.ts`)
-  add what a grammar cannot know; both kinds follow the image and can be
-  turned off with `vsclide.highlighting.loadedMacros` and
-  `vsclide.highlighting.suppressedForms`
-  - Loaded macros: the operator of a call whose symbol has a rule from
-    the Lisp (see Indentation) gets the `macro` token, which
-    `semanticTokenScopes` maps to the scope of the standard macros;
-    quoted data, strings and comments hold no calls
-  - Suppressed forms: the form after `#+` or `#-` is drawn as a comment
-    (the `suppressed` token) when the feature expression says so
+- Semantic tokens (`interface/highlight.ts`) add what a grammar cannot
+  know, in layers, the later over the earlier
+  - Reader: while clide runs, `document/tokens` says what each part of
+    the file is (see clide); `lib/tokens.ts` lists the token types and
+    the grammar scope each maps to in `semanticTokenScopes`, so the
+    colors a user has set for the grammar follow; types the grammar has
+    no scope for (parameters, locals, calls) get scopes the theme colors
+  - Image: the operator of a call whose symbol has a rule from the Lisp
+    (see Indentation) becomes the `macro` token, whatever the reader
+    called it; and the form after `#+` or `#-` is drawn as a comment
+    (`suppressed`) when the feature expression says so, once an image has
+    reported its features
+  - Fallback: without clide, the scan in `lib/highlight.ts` gives the
+    macros and the suppressed forms, and the grammar the rest; colouring
+    a file never starts clide, so the reader's colors appear once clide
+    runs, on connecting
+- Settings: `vsclide.highlighting.reader`, `loadedMacros` and
+  `suppressedForms`
 - Features come from the image, as slynk does for SLY: `ide/connect`
   returns its `*features*` and clide sends `ide/features` when they
   change (`lib/features.ts`). With no image, only `common-lisp`,
-  `ansi-cl` and `nil` are decided; an expression that cannot be decided
-  suppresses nothing
+  `ansi-cl` and `nil` are decided by the TypeScript scan; an expression
+  that cannot be decided suppresses nothing
 - Rules and features arrive after the files are open, so the open files
   are coloured again when either changes
+- Tokens are fetched once per version of the text and set of features;
+  `lib/tokens.ts` parses them and a test keeps its types and
+  `package.json`'s in step
 
 ## Key bindings
 
@@ -467,7 +531,8 @@ vsclide/
 - The grammar scopes definers, special operators, standard macros,
   keywords, specials, constants, packages, numbers, characters and
   reader macros; it does not scope ordinary calls, since telling a
-  function from a variable needs more than a grammar
+  function from a variable needs more than a grammar; the reader's
+  tokens do (see Highlighting beyond the grammar)
 - Package names get three scopes: `:name` in `defpackage`
   (`entity.name.namespace.defined.keyword`), `#:name` in `defpackage`
   (`entity.name.namespace.defined.uninterned`), and elsewhere
@@ -495,50 +560,30 @@ vsclide/
 
 In this order.
 
-### 1. Eclector completion backend (reader and `document` mode done)
+### 1. Highlighting: what is left
 
-- The reader and the `document` mode built on it are in; what remains
-  is the target Lisp's features reaching `document/symbols` (it uses
-  clide's own `*features*` unless given), and scoring by role beyond
-  definition versus use
-
-### 2. Syntax highlighting guided by the eclector reader
-
-- The reader decides what each symbol is, so the colors follow what the
-  code means, not what a grammar guesses; layers, from first to last
-  - Structural: from the eclector reader, immediate and Lisp-free
-  - Dynamic: from slynk, over the layer below, so ordinary calls,
-    variables and parameters can be told apart
-- Both layers reach the editor as semantic tokens
-- The colors stay: the palette in `configurationDefaults` is kept, and
-  `semanticTokenScopes` maps each token type to the TextMate scope that
-  already carries its color, so the maintainer's palette applies as it
-  does now and the user's theme, background and own customizations are
-  untouched
-- Three readers answer the same question, "what is in this text", and
-  the best one available wins: Slynk, then Eclector, then TypeScript
-  - One interface: `scan(text)` returns spans and forms; the editor never
-    knows which reader answered. The TypeScript scanners today
-    (`lib/indent-text.ts`, `lib/highlight.ts`) are the last of the three
-    and stay as the fallback, so nothing needs a Lisp to work
-  - Eclector (in clide, no image needed): structure and exact source
-    ranges from its parse-result protocol, and skipped input for `#+`
-    and `#-`; symbols stay tokens, never interned, with `*read-eval*`
-    nil and unknown packages tolerated
-  - Slynk, when connected, takes precedence over both: it knows the
-    image, not the text, so it supplies the facts (macro or not,
-    package resolution, `*features*`, indentation specs) and its answer
-    replaces a text reader's wherever they disagree; the text readers
-    supply only what the image cannot, the structure
-  - Per document version: requests are keyed by version and debounced;
-    the TypeScript result shows at once and the better one replaces it
-    when it arrives; any error or timeout keeps the layer below
-  - Differential tests: run the TypeScript and Eclector readers over a
-    corpus of Lisp files and compare spans, so the fallback does not
-    drift
+- The forms table is Lisp data in `lib/forms.lisp`; the grammar still
+  hardcodes the same names. One data file, read by the reader and by the
+  grammar (generated from it, or read at test time to prove they agree),
+  with a setting for the user's own forms, so that a macro defining,
+  binding or controlling colours with no image and no code change
+- Binding forms the table does not have yet are walked as calls, so
+  their variables are plain; the shapes are a closed list, and a form
+  of a new shape needs a walker
+- Differential tests: run the TypeScript scan and the reader over a
+  corpus of Lisp files and compare spans, and the grammar's scopes
+  against the reader's tokens, so the fallback does not drift
 - Once the tokens cover what the grammar scopes, remove the static
   TextMate grammar and its tests; the language contribution and
   `language-configuration.json` stay
+- The reader's answer replaces the TypeScript scanners of indentation
+  too (`lib/indent-text.ts`), which stay as the fallback; Slynk, when
+  connected, still outranks both for facts about the image
+
+### 2. Completion: what is left
+
+- Scoring by role beyond definition against use, and symbols of the
+  files of a project, not only the open one
 
 ### 3. EGCL support
 

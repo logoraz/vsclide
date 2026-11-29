@@ -4,7 +4,7 @@ A full-powered Common Lisp IDE for VS Code, built on slynk: it talks to
 a running Lisp the way SLY does, to the one it starts or to any slynk
 server you attach to.
 
-> **Status:** early development, version 0.2.1. Install it from a VSIX
+> **Status:** early development, version 0.3.0. Install it from a VSIX
 > you build yourself (below); there is no marketplace release yet.
 
 <p align="center">
@@ -22,12 +22,14 @@ server you attach to.
 - **Several connections:** start a Lisp, attach to running slynk servers
   (Nyxt, say) as `sly-connect` does, and keep them all at once; one is
   active and serves evaluation, completion and the rest
-- **mREPL:** a REPL panel with several REPLs, grouped by connection;
-  values are clickable and open the inspector
+- **mREPL:** a REPL panel with several REPLs, grouped by connection,
+  that you can split side by side as in the terminal; values are
+  clickable and open the inspector
 - **Evaluate and compile:** top-level form, last expression, selection,
   form or whole file, with compiler notes in the Problems panel
 - **Completion, signature help and go to definition:** from the running
-  Lisp
+  Lisp; completion can also work from the symbols of the file alone, with
+  no Lisp running
 - **Debugger and inspector:** a side panel with restarts, frames, stepping
   and source locations; every open level and every inspected object is a
   click away, on each connection
@@ -35,9 +37,13 @@ server you attach to.
 - **Breakpoints:** the gutter's, on top of stickers
 - **Indentation:** Emacs-style Tab and Enter, from the rules of the macros
   your Lisp has loaded
-- **Syntax highlighting:** its own grammar; your theme stays as it is,
-  plus loaded macros coloured like the standard ones, and forms that
-  `#+` and `#-` remove for your Lisp's features drawn as comments
+- **Syntax highlighting:** its own grammar; your theme stays as it is.
+  On top of it [Eclector](https://github.com/s-expressionists/Eclector),
+  a Common Lisp reader, reads your code as the Lisp would, so
+  definitions and their names, parameters and where they are used, calls,
+  and what `#+` and `#-` remove for your Lisp's features are told apart
+  even in code that does not compile yet; macros your Lisp has loaded
+  are coloured like the standard ones
 - **Key bindings:** a VS Code style set and an SLY and Emacs set
 - **Linux & Windows:** the same extension and the same Lisp side on both
 
@@ -48,7 +54,8 @@ VSCLIDE has two parts:
 
 - **clide**, written in Common Lisp, speaks slynk to a running Lisp, or
   to several, and serves the extension over JSON-RPC on a loopback
-  socket.
+  socket. It also reads your source text with Eclector, which needs no
+  running Lisp, for completion and highlighting.
 - **jekyl**, written in TypeScript, is the VS Code extension. It starts
   clide and provides the editor-facing features.
 
@@ -121,7 +128,8 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   | `lisp.command` | the Lisp executable (default `sbcl`) |
   | `keymap` | the key set: `auto`, `vscode` or `emacs` |
   | `repl.*` | opening on connect, Sylvester's art, package sync |
-  | `completion.*` | the completion source, limit and documentation |
+  | `completion.*` | the completion source (`slynk` or `document`), limit and documentation |
+  | `highlighting.*` | the reader's colours, loaded macros, `#+`/`#-` forms |
   | `definitions.enabled` | go to definition |
   | `references.*` | find all references, and which kinds it searches |
   | `diagnostics.*` | compiler notes in the editor |
