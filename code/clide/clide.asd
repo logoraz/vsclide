@@ -16,7 +16,9 @@
                              (:file "jsonrpc")
                              (:file "slynk-wire")
                              (:file "parent")
-                             (:file "reader")))
+                             (:file "reader")
+                             (:file "lexicon")
+                             (:file "tokens" :depends-on ("reader" "lexicon"))))
                (:module "base"
                 :pathname "base"
                 :depends-on ("lib")

@@ -24,6 +24,7 @@ import {
   Reference,
 } from "./language";
 import { DocumentSymbol } from "../lib/completion";
+import { ReaderToken, parseTokens } from "../lib/tokens";
 import { LiveRule, toLiveRules } from "../lib/indent-rules";
 import { LaunchOptions, LispProcess, startSlynk } from "./process";
 import {
@@ -879,6 +880,26 @@ export class Ide {
     try {
       return parseDocumentSymbols(
         await this.session.request("document/symbols", { text, features }),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Return what each part of TEXT is, as clide's reader finds it, with
+   * FEATURES deciding #+ and #-. Unlike documentSymbols this never
+   * starts clide, as colouring a file is no reason to; it returns
+   * undefined while clide is not running, and when it cannot answer.
+   */
+  async documentTokens(
+    text: string,
+    features?: string[],
+  ): Promise<ReaderToken[] | undefined> {
+    if (!this.session.running) return undefined;
+    try {
+      return parseTokens(
+        await this.session.request("document/tokens", { text, features }),
       );
     } catch {
       return undefined;

@@ -356,6 +356,11 @@
           "type": "boolean",
           "default": true,
           "description": "Draw forms removed by #+ and #- as comments, judged by the features of the Lisp image."
+        },
+        "vsclide.highlighting.reader": {
+          "type": "boolean",
+          "default": true,
+          "description": "Colour Common Lisp with clide's reader while it runs: definitions, parameters and their uses, calls, comments and strings. The grammar alone colours when off."
         }
       }
     },
@@ -861,20 +866,217 @@
     ],
     "semanticTokenTypes": [
       {
+        "id": "blockComment",
+        "description": "A block comment."
+      },
+      {
+        "id": "escape",
+        "description": "An escape in a string."
+      },
+      {
+        "id": "character",
+        "description": "A character literal."
+      },
+      {
+        "id": "quote",
+        "description": "A quote, backquote or comma."
+      },
+      {
+        "id": "functionQuote",
+        "description": "The #' before a function name."
+      },
+      {
+        "id": "readerMacro",
+        "description": "A reader macro prefix."
+      },
+      {
+        "id": "featureTest",
+        "description": "#+ or #-."
+      },
+      {
+        "id": "featureOperator",
+        "description": "and, or or not in a feature expression."
+      },
+      {
+        "id": "featureName",
+        "description": "A feature name."
+      },
+      {
         "id": "suppressed",
-        "superType": "comment",
-        "description": "A form removed by a reader feature expression."
+        "description": "A form removed by a reader feature expression.",
+        "superType": "comment"
+      },
+      {
+        "id": "special",
+        "description": "A special operator or standard macro."
+      },
+      {
+        "id": "definer",
+        "description": "The head of a function definition."
+      },
+      {
+        "id": "definerVariable",
+        "description": "The head of a variable definition."
+      },
+      {
+        "id": "definerType",
+        "description": "The head of a type or package definition."
+      },
+      {
+        "id": "functionName",
+        "description": "The name of a function being defined."
+      },
+      {
+        "id": "variableName",
+        "description": "The name of a variable being defined."
+      },
+      {
+        "id": "typeName",
+        "description": "The name of a type being defined."
+      },
+      {
+        "id": "packageName",
+        "description": "The name of a package being defined."
+      },
+      {
+        "id": "lambdaKeyword",
+        "description": "A lambda list keyword."
+      },
+      {
+        "id": "keywordSymbol",
+        "description": "A keyword."
+      },
+      {
+        "id": "constantLanguage",
+        "description": "t or nil."
+      },
+      {
+        "id": "constantOther",
+        "description": "A +constant+."
+      },
+      {
+        "id": "specialVariable",
+        "description": "A *special* variable."
+      },
+      {
+        "id": "uninterned",
+        "description": "An uninterned symbol."
+      },
+      {
+        "id": "barSymbol",
+        "description": "A symbol written between bars."
+      },
+      {
+        "id": "localVariable",
+        "description": "A variable bound by let and the like."
+      },
+      {
+        "id": "functionCall",
+        "description": "The head of a call."
       }
     ],
     "semanticTokenScopes": [
       {
         "language": "commonlisp",
         "scopes": {
-          "macro": [
-            "keyword.control.commonlisp"
+          "comment": [
+            "comment.line.semicolon.commonlisp"
+          ],
+          "blockComment": [
+            "comment.block.commonlisp"
+          ],
+          "string": [
+            "string.quoted.double.commonlisp"
+          ],
+          "escape": [
+            "constant.character.escape.commonlisp"
+          ],
+          "character": [
+            "constant.character.commonlisp"
+          ],
+          "number": [
+            "constant.numeric.commonlisp"
+          ],
+          "quote": [
+            "keyword.operator.quote.commonlisp"
+          ],
+          "functionQuote": [
+            "keyword.operator.function.commonlisp"
+          ],
+          "readerMacro": [
+            "keyword.operator.commonlisp"
+          ],
+          "featureTest": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureOperator": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureName": [
+            "constant.other.feature.commonlisp"
           ],
           "suppressed": [
             "comment.block.commonlisp"
+          ],
+          "special": [
+            "keyword.control.commonlisp"
+          ],
+          "macro": [
+            "keyword.control.commonlisp"
+          ],
+          "definer": [
+            "storage.type.function.commonlisp"
+          ],
+          "definerVariable": [
+            "storage.type.commonlisp"
+          ],
+          "definerType": [
+            "storage.type.class.commonlisp"
+          ],
+          "functionName": [
+            "entity.name.function.commonlisp"
+          ],
+          "variableName": [
+            "entity.name.variable.commonlisp"
+          ],
+          "typeName": [
+            "entity.name.type.commonlisp"
+          ],
+          "packageName": [
+            "entity.name.namespace.defined.commonlisp"
+          ],
+          "lambdaKeyword": [
+            "storage.modifier.lambda-list.commonlisp"
+          ],
+          "keywordSymbol": [
+            "constant.other.keyword.commonlisp"
+          ],
+          "namespace": [
+            "entity.name.namespace.commonlisp"
+          ],
+          "constantLanguage": [
+            "constant.language.commonlisp"
+          ],
+          "constantOther": [
+            "constant.other.commonlisp"
+          ],
+          "specialVariable": [
+            "variable.other.special.commonlisp"
+          ],
+          "uninterned": [
+            "constant.other.uninterned.commonlisp"
+          ],
+          "barSymbol": [
+            "variable.other.commonlisp"
+          ],
+          "parameter": [
+            "variable.parameter.commonlisp"
+          ],
+          "localVariable": [
+            "variable.other.local.commonlisp"
+          ],
+          "functionCall": [
+            "entity.name.function.call.commonlisp"
           ]
         }
       }

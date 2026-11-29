@@ -1,27 +1,34 @@
 import * as vscode from "vscode";
 import { Ide } from "../base/ide";
 import { Features } from "../lib/features";
-import { byLine, scan } from "../lib/highlight";
+import { Span, byLine, scan } from "../lib/highlight";
 import { IndentRules } from "../lib/indent-rules";
-
-/** The token types, in the order of the legend. */
-const TYPES = ["macro", "suppressed"] as const;
+import { ReaderToken, TOKEN_TYPES, layered } from "../lib/tokens";
 
 /** Milliseconds to wait for more rules before colouring again. */
 const SETTLE = 150;
 
 /**
- * Colours what the grammar cannot know, with semantic tokens: calls to
- * macros the running Lisp has loaded, in the colour of the standard
- * macros, and forms that `#+` and `#-` remove for this image, as a
- * comment. Both follow the image: loading a macro, or a change of
- * *features*, recolours the open files. See lib/highlight.ts.
+ * Colours what the grammar cannot know, with semantic tokens. While
+ * clide runs its reader says what each part of a file is (definitions,
+ * parameters and where they are used, calls, comments, strings) and the
+ * running Lisp adds to that: calls to macros it has loaded are coloured
+ * as macros, and forms that `#+` and `#-` remove for this image as
+ * comments. Without clide the scan of lib/highlight.ts gives the macros
+ * and the suppressed forms alone, and the grammar the rest. All follow
+ * the image: loading a macro, or a change of *features*, recolours the
+ * open files.
  */
 export class Highlighting implements vscode.DocumentSemanticTokensProvider {
   /** The features of the connected image; a fallback when none. */
   readonly features = new Features();
 
-  readonly legend = new vscode.SemanticTokensLegend([...TYPES]);
+  readonly legend = new vscode.SemanticTokensLegend([...TOKEN_TYPES]);
+
+  /** The reader's tokens, for the version of the text they are of. */
+  private cached:
+    | { uri: string; version: number; features: string; tokens: ReaderToken[] }
+    | undefined;
 
   private readonly changed = new vscode.EventEmitter<void>();
   private timer: NodeJS.Timeout | undefined;
@@ -134,25 +141,64 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     editor.setDecorations(this.dim, ranges);
   }
 
-  provideDocumentSemanticTokens(
+  /**
+   * The reader's tokens of DOCUMENT, once per version of the text and
+   * set of features, or undefined when clide cannot give them.
+   */
+  private async readerTokens(
     document: vscode.TextDocument,
-  ): vscode.SemanticTokens {
+  ): Promise<ReaderToken[] | undefined> {
+    const names = this.features.list;
+    const features = (names ?? []).join(" ");
+    const uri = document.uri.toString();
+    const cached = this.cached;
+    if (
+      cached &&
+      cached.uri === uri &&
+      cached.version === document.version &&
+      cached.features === features
+    ) {
+      return cached.tokens;
+    }
+    const tokens = await this.ide.documentTokens(document.getText(), names);
+    if (tokens) {
+      this.cached = { uri, version: document.version, features, tokens };
+    }
+    return tokens;
+  }
+
+  async provideDocumentSemanticTokens(
+    document: vscode.TextDocument,
+  ): Promise<vscode.SemanticTokens> {
     const config = vscode.workspace.getConfiguration("vsclide.highlighting");
     const macros = config.get<boolean>("loadedMacros", true);
     const suppressed = config.get<boolean>("suppressedForms", true);
+    const reader = config.get<boolean>("reader", true);
     const builder = new vscode.SemanticTokensBuilder(this.legend);
-    if (!macros && !suppressed) return builder.build();
-    const spans = scan(
-      document.getText(),
-      (name) => macros && this.rules.hasLive(name),
-      this.features,
-    ).filter((span) => suppressed || span.kind === "macro");
-    for (const piece of byLine(document.getText(), spans)) {
+    const text = document.getText();
+    const tokens = reader ? await this.readerTokens(document) : undefined;
+    let spans: Span[];
+    if (tokens) {
+      spans = layered(text, tokens, {
+        isMacro: (name) => macros && this.rules.hasLive(name),
+        // What #+ and #- remove is only known once an image has said.
+        suppressed: suppressed && this.features.known,
+      });
+    } else if (!macros && !suppressed) {
+      return builder.build();
+    } else {
+      spans = scan(
+        text,
+        (name) => macros && this.rules.hasLive(name),
+        this.features,
+      ).filter((span) => suppressed || span.kind === "macro");
+    }
+    for (const piece of byLine(text, spans)) {
       builder.push(
         piece.line,
         piece.char,
         piece.length,
-        TYPES.indexOf(piece.kind),
+        TOKEN_TYPES.indexOf(piece.kind),
       );
     }
     return builder.build();

@@ -8,6 +8,11 @@
                 #:node-start
                 #:node-end
                 #:node-children)
+  (:import-from :clide/lib/tokens
+                #:tokenize
+                #:token-start
+                #:token-end
+                #:token-type)
   (:import-from :clide/base/server
                 #:register-method)
   (:import-from :clide/base/ide
@@ -36,6 +41,12 @@ with no image to ask."))
 ;;;       "variable", "constant", "class" or "type".  count is how often
 ;;;       it occurs.  FEATURES, an array of names such as "sbcl", decides
 ;;;       #+ and #-; without it the features of clide's own Lisp do.
+;;;   document/tokens {text, features?}
+;;;       {tokens: [{start, end, type}]}
+;;;       What each part of TEXT is, for colouring: offsets in UTF-16
+;;;       code units as the editor counts them, in order, apart; type is
+;;;       the name of a semantic token such as "comment", "definer",
+;;;       "parameter" or "functionCall".  See lib/tokens.lisp.
 
 (defparameter *definers*
   '(("defun" . "function")
@@ -167,6 +178,30 @@ no feature of this Lisp and is left out."
                              (find-symbol (string-upcase name) :keyword))
         :when keyword :collect keyword))
 
+(defun feature-list (params)
+  "Return the features of PARAMS as keywords, or :DEFAULT when it names
+none."
+  (let ((names (param params "features")))
+    (if names
+        (feature-keywords (coerce names 'list))
+        :default)))
+
+(defun tokens-of (params)
+  "Handle document/tokens: return the colour tokens of the text in
+PARAMS."
+  (let* ((text (required-string params "text"))
+         (features (feature-list params))
+         (tokens (if (eq features :default)
+                     (tokenize text)
+                     (tokenize text :features features))))
+    (make-object
+     "tokens"
+     (json-array
+      (loop :for token :in tokens
+            :collect (make-object "start" (token-start token)
+                                  "end" (token-end token)
+                                  "type" (token-type token)))))))
+
 (defun symbols-of (params)
   "Handle document/symbols: return the symbols of the text in PARAMS."
   (let* ((text (required-string params "text"))
@@ -187,4 +222,5 @@ no feature of this Lisp and is left out."
 (defun register-document-methods (server)
   "Register the document methods on SERVER."
   (register-method server "document/symbols" #'symbols-of)
+  (register-method server "document/tokens" #'tokens-of)
   server)

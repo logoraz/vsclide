@@ -16,7 +16,7 @@ import { ruleName } from "./indent-rules";
 export interface Span {
   start: number;
   end: number;
-  kind: "macro" | "suppressed";
+  kind: string;
 }
 
 /** A span on one line, in line and character coordinates. */

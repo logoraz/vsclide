@@ -1,0 +1,106 @@
+/*
+ * Colour tokens from clide's reader, and how they reach the editor.
+ *
+ * clide's document/tokens says what each part of a text is, by a type
+ * name. Each type is a semantic token type of this extension, and
+ * package.json maps it to the scope of the TextMate grammar that colours
+ * the same thing, so the colours a user has set for the grammar follow.
+ * Types the grammar does not have, as parameters and calls, get scopes
+ * the theme can colour on its own.
+ */
+
+import type { Span } from "./highlight";
+
+/** The semantic token type of each kind of token, and its grammar scope. */
+export const TOKEN_SCOPES: Record<string, string> = {
+  comment: "comment.line.semicolon.commonlisp",
+  blockComment: "comment.block.commonlisp",
+  string: "string.quoted.double.commonlisp",
+  escape: "constant.character.escape.commonlisp",
+  character: "constant.character.commonlisp",
+  number: "constant.numeric.commonlisp",
+  quote: "keyword.operator.quote.commonlisp",
+  functionQuote: "keyword.operator.function.commonlisp",
+  readerMacro: "keyword.operator.commonlisp",
+  featureTest: "keyword.control.conditional.commonlisp",
+  featureOperator: "keyword.control.conditional.commonlisp",
+  featureName: "constant.other.feature.commonlisp",
+  suppressed: "comment.block.commonlisp",
+  special: "keyword.control.commonlisp",
+  macro: "keyword.control.commonlisp",
+  definer: "storage.type.function.commonlisp",
+  definerVariable: "storage.type.commonlisp",
+  definerType: "storage.type.class.commonlisp",
+  functionName: "entity.name.function.commonlisp",
+  variableName: "entity.name.variable.commonlisp",
+  typeName: "entity.name.type.commonlisp",
+  packageName: "entity.name.namespace.defined.commonlisp",
+  lambdaKeyword: "storage.modifier.lambda-list.commonlisp",
+  keywordSymbol: "constant.other.keyword.commonlisp",
+  namespace: "entity.name.namespace.commonlisp",
+  constantLanguage: "constant.language.commonlisp",
+  constantOther: "constant.other.commonlisp",
+  specialVariable: "variable.other.special.commonlisp",
+  uninterned: "constant.other.uninterned.commonlisp",
+  barSymbol: "variable.other.commonlisp",
+  parameter: "variable.parameter.commonlisp",
+  localVariable: "variable.other.local.commonlisp",
+  functionCall: "entity.name.function.call.commonlisp"
+};
+
+/** The types, in the order of the legend. */
+export const TOKEN_TYPES: readonly string[] = Object.keys(TOKEN_SCOPES);
+
+/** One token of the reader: START to END of the text, of TYPE. */
+export interface ReaderToken {
+  start: number;
+  end: number;
+  type: string;
+}
+
+/** Return the tokens in VALUE, the reply to document/tokens. */
+export function parseTokens(value: unknown): ReaderToken[] {
+  const tokens = (value as { tokens?: unknown } | null)?.tokens;
+  if (!Array.isArray(tokens)) return [];
+  const result: ReaderToken[] = [];
+  for (const token of tokens) {
+    const { start, end, type } = (token ?? {}) as Partial<ReaderToken>;
+    if (
+      typeof start === "number" &&
+      typeof end === "number" &&
+      typeof type === "string" &&
+      TOKEN_TYPES.includes(type) &&
+      end > start
+    ) {
+      result.push({ start, end, type });
+    }
+  }
+  return result;
+}
+
+/** What the running Lisp adds to what the reader knows. */
+export interface Layers {
+  /** Whether the Lisp has NAME, as written in the text, as a macro. */
+  isMacro: (name: string) => boolean;
+  /** Whether to draw forms that #+ and #- remove as suppressed. */
+  suppressed: boolean;
+}
+
+/**
+ * Return TOKENS of TEXT as spans, with the Lisp's word over the reader's:
+ * a call to a macro the Lisp has loaded is a macro, not a function call.
+ */
+export function layered(
+  text: string,
+  tokens: ReaderToken[],
+  layers: Layers,
+): Span[] {
+  const spans: Span[] = [];
+  for (const { start, end, type } of tokens) {
+    if (type === "suppressed" && !layers.suppressed) continue;
+    const macro =
+      type === "functionCall" && layers.isMacro(text.slice(start, end));
+    spans.push({ start, end, kind: macro ? "macro" : type });
+  }
+  return spans;
+}

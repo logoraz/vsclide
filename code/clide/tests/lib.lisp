@@ -31,6 +31,11 @@
                 #:node-children
                 #:node-detail
                 #:problem-kind)
+  (:import-from :clide/lib/tokens
+                #:tokenize
+                #:token-start
+                #:token-end
+                #:token-type)
   (:import-from :clide/lib/slynk-wire
                 #:wire-error
                 #:sym
@@ -408,3 +413,78 @@ flexi-streams defaults to CRLF, as on Windows."
     (let ((nodes (scan text)))
       (dolist (node nodes)
         (is (<= 0 (node-start node) (node-end node) (length text)))))))
+
+
+;;; Tokens
+
+(defun typed (text &rest keys)
+  "Return the tokens of TEXT as a list of (type . source text)."
+  (mapcar (lambda (token)
+            (cons (token-type token)
+                  (subseq text (token-start token) (token-end token))))
+          (apply #'tokenize text keys)))
+
+(test tokens-definition
+  "A definition has its head, its name and its parameters told apart."
+  (is (equal '(("definer" . "defun") ("functionName" . "greet")
+               ("parameter" . "name") ("lambdaKeyword" . "&optional")
+               ("parameter" . "title") ("parameter" . "name"))
+             (typed "(defun greet (name &optional title) name)")))
+  (is (equal '(("definerVariable" . "defvar")
+               ("variableName" . "*counter*")
+               ("specialVariable" . "*counter*"))
+             (typed "(defvar *counter* *counter*)"))))
+
+(test tokens-scope
+  "A parameter or local is told wherever it is used, and not outside."
+  (is (equal '(("special" . "let") ("localVariable" . "n")
+               ("functionCall" . "f") ("localVariable" . "n"))
+             (typed "(let ((n x)) (f n))")))
+  (is (equal '(("special" . "let") ("localVariable" . "n")
+               ("functionCall" . "f"))
+             (typed "(let ((n x)) y) (f n)"))))
+
+(test tokens-quoted-data-is-no-call
+  "A quoted list is data, and a comma goes back to code."
+  (is (equal '(("quote" . "'") ("keywordSymbol" . ":a"))
+             (typed "'(foo :a)")))
+  (is (equal '(("quote" . "`") ("quote" . ",") ("functionCall" . "g"))
+             (typed "`(foo ,(g))"))))
+
+(test tokens-comments-and-features
+  "Comments and the branches a feature removes are told apart."
+  (is (equal '(("comment" . "; hi") ("blockComment" . "#| x |#"))
+             (typed (format nil "; hi~%#| x |#"))))
+  (is (equal '(("featureTest" . "#+") ("featureName" . "sbcl")
+               ("functionCall" . "a") ("suppressed" . "#-sbcl (b)"))
+             (typed "#+sbcl (a) #-sbcl (b)" :features '(:sbcl)))))
+
+(test tokens-string-escapes
+  "An escape in a string is apart from the string around it."
+  (is (equal '(("string" . "\"a") ("escape" . "\\n") ("string" . "b\""))
+             (typed "\"a\\nb\""))))
+
+(test tokens-package-prefix
+  "A package prefix is a namespace, and the rest is what it names."
+  (is (equal '(("namespace" . "cl") ("special" . "when"))
+             (typed "(cl:when x)")))
+  (is (equal '(("namespace" . "cl") ("definer" . "defun")
+               ("functionName" . "f"))
+             (typed "(cl:defun f ())" :features '()))))
+
+(test tokens-count-utf16-units
+  "Offsets count UTF-16 code units, two for a character above #xFFFF."
+  (let* ((text (format nil "(f \"~c\" 1)" (code-char #x1F600)))
+         (tokens (tokenize text))
+         (number (find "number" tokens :key #'token-type :test #'string=)))
+    (is (= 8 (token-start number)))
+    (is (= 9 (token-end number)))))
+
+(test tokens-never-overlap
+  "The tokens of any text are in order and apart, whatever the text."
+  (dolist (text '("(" "(defun" "#+" "'" "`(,@" "\"\\" "(let ((a" "#|"
+                  "(loop for x in y collect (f x))" "#'(lambda (x) x)"))
+    (let ((end 0))
+      (dolist (token (tokenize text))
+        (is (<= end (token-start token) (token-end token)))
+        (setf end (token-end token))))))
