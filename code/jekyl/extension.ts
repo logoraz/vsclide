@@ -122,7 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showErrorMessage(`VSCLIDE: ${message}`);
   });
 
-  const status = new Status(ide);
+  const status = new Status(ide, session);
   const results = new Results(output);
   const panel = new DebugPanel(context.extensionUri, ide, (debugging) =>
     status.setDebugging(debugging),

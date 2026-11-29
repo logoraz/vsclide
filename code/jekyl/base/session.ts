@@ -8,6 +8,12 @@ import { NotificationListener, RpcClient } from "../lib/jsonrpc";
  */
 const INITIALIZE_TIMEOUT_MS = 30_000;
 
+/** Where clide is: not running, starting, answering, or failed. */
+export type ClideState = "stopped" | "starting" | "ready" | "failed";
+
+/** Receives each new state, and why when it is "failed". */
+export type StateListener = (state: ClideState, failure?: string) => void;
+
 /**
  * One clide process and its authenticated connection, started on
  * first use and restarted after the process exits.
@@ -15,6 +21,10 @@ const INITIALIZE_TIMEOUT_MS = 30_000;
 export class Session {
   private starting: Promise<RpcClient> | undefined;
   private current: ClideProcess | undefined;
+  private attempt = 0;
+  private status: ClideState = "stopped";
+  private reason: string | undefined;
+  private readonly stateListeners = new Set<StateListener>();
   private readonly notificationListeners = new Set<NotificationListener>();
   private readonly exitListeners = new Set<() => void>();
 
@@ -26,6 +36,28 @@ export class Session {
     private readonly launch: () => LaunchOptions | Promise<LaunchOptions>,
   ) {}
 
+  /** Where clide is now. */
+  get state(): ClideState {
+    return this.status;
+  }
+
+  /** Why the last start failed, while the state is "failed". */
+  get failure(): string | undefined {
+    return this.reason;
+  }
+
+  /** Call LISTENER at each change of state; return a function to stop. */
+  onState(listener: StateListener): () => void {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  }
+
+  private setState(state: ClideState, failure?: string): void {
+    this.status = state;
+    this.reason = failure;
+    this.stateListeners.forEach((listener) => listener(state, failure));
+  }
+
   /** True once clide has been started and has not exited. */
   get running(): boolean {
     return this.current !== undefined;
@@ -34,10 +66,24 @@ export class Session {
   /** Return the connected client, starting clide if needed. */
   ensure(): Promise<RpcClient> {
     if (!this.starting) {
-      this.starting = this.start().catch((error) => {
-        this.starting = undefined;
-        throw error;
-      });
+      const attempt = ++this.attempt;
+      this.setState("starting");
+      this.starting = this.start().then(
+        (client) => {
+          if (attempt === this.attempt) this.setState("ready");
+          return client;
+        },
+        (error: unknown) => {
+          this.starting = undefined;
+          if (attempt === this.attempt) {
+            this.setState(
+              "failed",
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+          throw error;
+        },
+      );
     }
     return this.starting;
   }
@@ -67,8 +113,10 @@ export class Session {
   async stop(): Promise<void> {
     const starting = this.starting;
     const current = this.current;
+    this.attempt++;
     this.starting = undefined;
     this.current = undefined;
+    this.setState("stopped");
     const client = await starting?.catch(() => undefined);
     client?.close();
     await current?.stop();
@@ -81,6 +129,7 @@ export class Session {
       if (this.current === clide) {
         this.current = undefined;
         this.starting = undefined;
+        this.setState("stopped");
         this.exitListeners.forEach((listener) => listener());
       }
     });

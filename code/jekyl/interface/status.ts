@@ -1,10 +1,12 @@
 import * as vscode from "vscode";
 import { Ide, IdeEvent } from "../base/ide";
+import { Session } from "../base/session";
 
 /**
  * The status bar item and the vsclide.lispRunning context key, both
  * following the connections of the IDE controller. The item names the
- * active connection, and with several open a click switches it.
+ * active connection, and with several open a click switches it. With
+ * none it shows where clide is: starting, ready, failed or stopped.
  */
 export class Status implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem(
@@ -12,17 +14,27 @@ export class Status implements vscode.Disposable {
     10,
   );
   private readonly subscription: () => void;
+  private readonly clideSubscription: () => void;
   private inDebugger = false;
+  private busy = false;
 
-  /** IDE is the controller whose connection is shown. */
-  constructor(private readonly ide: Ide) {
+  /** IDE is the controller whose connection is shown; SESSION is clide. */
+  constructor(
+    private readonly ide: Ide,
+    private readonly session: Session,
+  ) {
     this.item.command = "vsclide.connect";
     this.subscription = ide.onEvent((event) => this.update(event));
+    // A connection attempt keeps its own text until it ends.
+    this.clideSubscription = session.onState(() => {
+      if (!this.busy) this.render();
+    });
     this.render();
   }
 
   /** Show that a connection attempt is under way. */
   connecting(): void {
+    this.busy = true;
     this.item.text = "$(sync~spin) Lisp: starting";
     this.item.tooltip = "Starting the Lisp and connecting to it";
     this.item.show();
@@ -51,6 +63,7 @@ export class Status implements vscode.Disposable {
 
   /** Reflect the state of the connections. */
   render(): void {
+    this.busy = false;
     const active = this.ide.active;
     const info = active?.info;
     const others = this.ide.connections.length - 1;
@@ -81,14 +94,40 @@ export class Status implements vscode.Disposable {
         `Active connection: ${active.name} (${name} ${version}). ` +
         (others > 0 ? "Click to switch" : "Click to disconnect");
     } else {
-      this.item.text = "$(circle-slash) Lisp: not running";
-      this.item.tooltip = "Click to start the Lisp and connect";
-      this.item.command = "vsclide.connect";
+      this.renderClide();
     }
     this.item.show();
   }
 
+  /** Show clide, for when no Lisp is connected. */
+  private renderClide(): void {
+    switch (this.session.state) {
+      case "starting":
+        this.item.text = "$(sync~spin) clide: starting";
+        this.item.tooltip = "Installing dependencies and starting clide";
+        this.item.command = undefined;
+        break;
+      case "ready":
+        this.item.text = "$(circle-outline) clide: ready";
+        this.item.tooltip = "clide is running; click to start a Lisp";
+        this.item.command = "vsclide.connect";
+        break;
+      case "failed":
+        this.item.text = "$(error) clide: failed";
+        this.item.tooltip =
+          `${this.session.failure ?? "clide did not start"}. ` +
+          "Click to try again";
+        this.item.command = "vsclide.connect";
+        break;
+      default:
+        this.item.text = "$(circle-slash) clide: stopped";
+        this.item.tooltip = "Click to start clide and a Lisp";
+        this.item.command = "vsclide.connect";
+    }
+  }
+
   dispose(): void {
+    this.clideSubscription();
     this.subscription();
     this.item.dispose();
   }
