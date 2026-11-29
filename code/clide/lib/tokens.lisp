@@ -7,12 +7,14 @@
                 #:node-end
                 #:node-children)
   (:import-from :clide/lib/lexicon
-                #:special-form-name-p
-                #:standard-macro-p
-                #:definer-kind
                 #:lambda-keyword-p
                 #:loop-keyword-p
                 #:strip-package)
+  (:import-from :clide/lib/forms
+                #:find-form
+                #:form-role
+                #:form-kind
+                #:form-shape)
   (:export #:tokenize
            #:token-start
            #:token-end
@@ -46,6 +48,9 @@ string."
 (defvar *locals* '()
   "The names in scope that the code binds, an alist of lower case name
 and token type.")
+
+(defvar *local-functions* '()
+  "The names of the local functions in scope, lower case.")
 
 (defun emit (start end type)
   "Record the stretch START to END as TYPE, when it is not empty."
@@ -279,6 +284,17 @@ say it is."
   (emit-node node type)
   (bare-name node))
 
+(defun variable-node-p (node)
+  "True when NODE is a symbol that can name a variable."
+  (and (symbol-node-p node)
+       (not (eq :keyword (node-kind node)))
+       (string/= "." (text-of node))))
+
+(defun bound (node type)
+  "Record the variable NODE as bound, of TYPE, and return its entry for
+*LOCALS*."
+  (cons (bind node type) type))
+
 (defun lambda-list-names (node)
   "Record the lambda list NODE: its parameters, its keywords and the
 code of its defaults.  Return the names bound, as an alist of name and
@@ -287,30 +303,22 @@ token type for *LOCALS*."
     (labels ((visit (list)
                (walk-skipped-children list)
                (dolist (item (code-children list))
-                 (cond ((and (symbol-node-p item)
-                             (not (eq :keyword (node-kind item))))
-                        (let ((lower (bare-name item)))
-                          (if (lambda-keyword-p lower)
-                              (emit-node item "lambdaKeyword")
-                              (push (cons (bind item "parameter") "parameter")
-                                    names))))
+                 (cond ((variable-node-p item)
+                        (if (lambda-keyword-p (bare-name item))
+                            (emit-node item "lambdaKeyword")
+                            (push (bound item "parameter") names)))
                        ((eq :list (node-kind item))
                         (let ((parts (code-children item)))
                           (cond ((and parts (eq :list (node-kind
                                                        (first parts))))
                                  (visit (first parts))
                                  (walk-all (rest parts)))
-                                ((and parts (symbol-node-p (first parts))
-                                      (not (eq :keyword
-                                               (node-kind (first parts)))))
-                                 (push (cons (bind (first parts) "parameter")
-                                             "parameter")
+                                ((and parts (variable-node-p (first parts)))
+                                 (push (bound (first parts) "parameter")
                                        names)
                                  (dolist (part (rest parts))
-                                   (if (symbol-node-p part)
-                                       (push (cons (bind part "parameter")
-                                                   "parameter")
-                                             names)
+                                   (if (variable-node-p part)
+                                       (push (bound part "parameter") names)
                                        (walk-code part))))
                                 (t (walk-all parts)))))
                        (t (walk-code item))))))
@@ -318,135 +326,278 @@ token type for *LOCALS*."
     names))
 
 (defun binding-names (node)
-  "Record the binding list NODE of a let: variables and their forms.
-Return the names bound, as for LAMBDA-LIST-NAMES."
+  "Record the binding list NODE of a let: variables, each a symbol or
+(var init...), and their forms.  Return the names bound, as for
+LAMBDA-LIST-NAMES."
   (let ((names '()))
     (walk-skipped-children node)
     (dolist (item (code-children node))
-      (cond ((and (symbol-node-p item)
-                  (not (eq :keyword (node-kind item))))
-             (push (cons (bind item "localVariable") "localVariable") names))
+      (cond ((variable-node-p item)
+             (push (bound item "localVariable") names))
             ((eq :list (node-kind item))
              (walk-skipped-children item)
              (let ((parts (code-children item)))
-               (when (and parts (symbol-node-p (first parts)))
-                 (push (cons (bind (first parts) "localVariable")
-                             "localVariable")
-                       names))
+               (when (and parts (variable-node-p (first parts)))
+                 (push (bound (first parts) "localVariable") names))
                (walk-all (rest parts))))))
     names))
 
-(defun walk-body (nodes names)
-  "Walk NODES as code with NAMES in scope as well."
-  (let ((*locals* (append names *locals*)))
+(defun plain-names (node)
+  "Record the symbols of the list NODE as variables, and return the
+names bound.  Nested lists are searched too."
+  (let ((names '()))
+    (walk-skipped-children node)
+    (dolist (item (code-children node))
+      (cond ((variable-node-p item)
+             (push (bound item "localVariable") names))
+            ((eq :list (node-kind item))
+             (setf names (append (plain-names item) names)))))
+    names))
+
+(defun walk-body (nodes names &optional functions)
+  "Walk NODES as code with the variables NAMES and the local FUNCTIONS,
+a list of names, in scope as well."
+  (let ((*locals* (append names *locals*))
+        (*local-functions* (append functions *local-functions*)))
     (walk-all nodes)))
 
+(defun list-node-p (node)
+  "True when NODE is a list."
+  (and node (eq :list (node-kind node))))
 
-;;; Calls
+
+;;; Binding forms
+;;;
+;;; One function for each shape of forms.lisp.  PARTS are the nodes after
+;;; the head; each puts the names it binds in scope for the body only.
 
 (defun walk-let (parts)
-  "Walk the let or let* form with PARTS, the nodes after its head."
-  (let ((bindings (first parts)))
-    (cond ((and bindings (eq :list (node-kind bindings)))
-           (walk-body (rest parts) (binding-names bindings)))
-          (t (walk-all parts)))))
+  "Shape :let: ((var init)...) body."
+  (cond ((list-node-p (first parts))
+         (walk-body (rest parts) (binding-names (first parts))))
+        (t (walk-all parts))))
 
-(defun walk-simple-binder (parts)
-  "Walk dolist and dotimes: PARTS is ((var form...) body...)."
+(defun walk-simple (parts)
+  "Shape :simple: (var form...) body."
   (let ((spec (first parts)))
-    (cond ((and spec (eq :list (node-kind spec)))
+    (cond ((list-node-p spec)
            (walk-skipped-children spec)
            (let* ((items (code-children spec))
                   (var (first items))
-                  (names (and var (symbol-node-p var)
-                              (list (cons (bind var "localVariable")
-                                          "localVariable")))))
+                  (names (and var (variable-node-p var)
+                              (list (bound var "localVariable")))))
              (walk-all (rest items))
              (walk-body (rest parts) names)))
           (t (walk-all parts)))))
 
-(defun walk-multiple-value-bind (parts)
-  "Walk multiple-value-bind: PARTS is ((var...) form body...)."
-  (let ((vars (first parts)))
-    (cond ((and vars (eq :list (node-kind vars)))
-           (let ((names (binding-names vars)))
-             (walk-all (list (second parts)))
-             (walk-body (cddr parts) names)))
-          (t (walk-all parts)))))
+(defun walk-values (parts)
+  "Shape :values: (var...) form body."
+  (cond ((list-node-p (first parts))
+         (let ((names (binding-names (first parts))))
+           (walk-all (remove nil (list (second parts))))
+           (walk-body (cddr parts) names)))
+        (t (walk-all parts))))
 
-(defun walk-destructuring-bind (parts)
-  "Walk destructuring-bind: PARTS is (lambda-list form body...)."
-  (let ((list (first parts)))
-    (cond ((and list (eq :list (node-kind list)))
-           (let ((names (lambda-list-names list)))
-             (walk-all (list (second parts)))
-             (walk-body (cddr parts) names)))
-          (t (walk-all parts)))))
+(defun walk-destructure (parts)
+  "Shape :destructure: lambda-list form body."
+  (cond ((list-node-p (first parts))
+         (let ((names (lambda-list-names (first parts))))
+           (walk-all (remove nil (list (second parts))))
+           (walk-body (cddr parts) names)))
+        (t (walk-all parts))))
 
 (defun walk-lambda (parts)
-  "Walk lambda: PARTS is (lambda-list body...)."
-  (let ((list (first parts)))
-    (cond ((and list (eq :list (node-kind list)))
-           (walk-body (rest parts) (lambda-list-names list)))
-          (t (walk-all parts)))))
+  "Shape :lambda: lambda-list body."
+  (cond ((list-node-p (first parts))
+         (walk-body (rest parts) (lambda-list-names (first parts))))
+        (t (walk-all parts))))
+
+(defun walk-functions (parts recursive)
+  "Shapes :functions and :recursive: ((name lambda-list body...)...) body.
+The names are local functions, in scope in the body and, when
+RECURSIVE, in the functions."
+  (cond ((list-node-p (first parts))
+         (walk-skipped-children (first parts))
+         (let* ((specs (remove-if-not #'list-node-p
+                                      (code-children (first parts))))
+                (names '()))
+           (dolist (spec specs)
+             (walk-skipped-children spec)
+             (let ((name (first (code-children spec))))
+               (when (and name (variable-node-p name))
+                 (push (bind name "localFunction") names))))
+           (dolist (spec specs)
+             (let ((items (rest (code-children spec))))
+               (when (list-node-p (first items))
+                 (walk-body (rest items)
+                            (lambda-list-names (first items))
+                            (and recursive names)))))
+           (walk-body (rest parts) '() names)))
+        (t (walk-all parts))))
+
+(defun walk-do (parts)
+  "Shape :do: ((var init step)...) (test result...) body.  The end
+clause is a list of forms, not a call."
+  (cond ((list-node-p (first parts))
+         (let ((names (binding-names (first parts)))
+               (end (second parts)))
+           (walk-body (cddr parts) names)
+           (when end
+             (cond ((list-node-p end)
+                    (walk-skipped-children end)
+                    (walk-body (code-children end) names))
+                   (t (walk-body (list end) names))))))
+        (t (walk-all parts))))
+
+(defun walk-clauses (parts)
+  "Shape :clauses: form (name (var...) body...)..., as handler-case."
+  (walk-all (remove nil (list (first parts))))
+  (dolist (clause (rest parts))
+    (cond ((list-node-p clause)
+           (walk-skipped-children clause)
+           (let* ((items (code-children clause))
+                  (head (first items))
+                  (vars (second items)))
+             (when (and head (eq :keyword (node-kind head)))
+               (walk-symbol head))
+             (if (list-node-p vars)
+                 (walk-body (cddr items) (lambda-list-names vars))
+                 (walk-all (rest items)))))
+          (t (walk clause)))))
+
+(defun walk-handlers (parts)
+  "Shape :handlers: ((type form)...) body, as handler-bind."
+  (cond ((list-node-p (first parts))
+         (walk-skipped-children (first parts))
+         (dolist (clause (code-children (first parts)))
+           (if (list-node-p clause)
+               (walk-all (rest (code-children clause)))
+               (walk clause)))
+         (walk-all (rest parts)))
+        (t (walk-all parts))))
+
+(defun walk-names (parts)
+  "Shape :names: (name...) body, as with-gensyms."
+  (cond ((list-node-p (first parts))
+         (walk-body (rest parts) (plain-names (first parts))))
+        (t (walk-all parts))))
+
+(defun loop-variables (node)
+  "Record the loop variable NODE, a symbol or a list of them, as bound,
+and return the names bound."
+  (cond ((variable-node-p node)
+         (list (bound node "localVariable")))
+        ((list-node-p node) (plain-names node))))
 
 (defun walk-loop (parts)
-  "Walk the body of loop, whose own words are keywords."
-  (dolist (part parts)
-    (if (and (symbol-node-p part)
-             (not (eq :keyword (node-kind part)))
-             (loop-keyword-p (text-of part)))
-        (emit-node part "special")
-        (walk part))))
+  "Shape :loop: the clauses of loop.  Its words are special, the
+variables after for, as, with and into, and the one in using, are bound,
+and everything else is code with those variables in scope."
+  (let ((names '())
+        (binding '())
+        (after nil))
+    ;; The variables are bound for the whole loop, so they come first.
+    (dolist (part parts)
+      (cond ((and (member after '("for" "as" "with" "into") :test #'equal)
+                  (or (variable-node-p part) (list-node-p part)))
+             (setf names (append (loop-variables part) names))
+             (push part binding)
+             (setf after nil))
+            ((and (equal after "using") (list-node-p part))
+             (let ((var (second (code-children part))))
+               (when (and var (variable-node-p var))
+                 (push (bound var "localVariable") names)))
+             (push part binding)
+             (setf after nil))
+            ((and (variable-node-p part) (loop-keyword-p (text-of part)))
+             (setf after (bare-name part)))
+            (t (setf after nil))))
+    (let ((*locals* (append names *locals*)))
+      (dolist (part parts)
+        (cond ((member part binding))
+              ((and (variable-node-p part) (loop-keyword-p (text-of part)))
+               (emit-node part "special"))
+              (t (walk part)))))))
 
-(defun walk-definition (head parts kind)
-  "Walk a definition form: HEAD, the node of defun or the like, and
-PARTS, the nodes after it.  KIND is what it defines."
-  (emit-symbol head (ecase kind
-                      (:function "definer")
-                      (:variable "definerVariable")
-                      ((:type :package) "definerType")))
-  (let ((name (first parts))
-        (name-type (ecase kind
-                     (:function "functionName")
-                     (:variable "variableName")
-                     (:type "typeName")
-                     (:package "packageName")))
-        (rest (rest parts)))
-    (when name
-      (cond ((symbol-node-p name)
-             (emit-symbol name name-type))
-            ((eq :list (node-kind name))
-             (walk-skipped-children name)
-             (let ((inside (code-children name)))
-               (cond ((eq kind :function)
-                      (emit-node name name-type))
-                     ((and inside (symbol-node-p (first inside)))
-                      (emit-symbol (first inside) name-type)
-                      (walk-datum-all (rest inside)))))))
-      (case kind
-        (:function
-         (let ((list (find :list rest :key #'node-kind)))
-           (if list
-               (let ((before (subseq rest 0 (position list rest)))
-                     (after (rest (member list rest))))
-                 (walk-datum-all before)
-                 (walk-body after (lambda-list-names list)))
-               (walk-all rest))))
-        (:variable (walk-all rest))
-        (t
-         (if (and (eq kind :type) (string= "deftype" (bare-name head)))
-             (walk-all rest)
-             (walk-datum-all rest)))))))
+(defun walk-binder (shape parts)
+  "Walk PARTS, the nodes after the head of a binding form of SHAPE."
+  (ecase shape
+    (:let (walk-let parts))
+    (:simple (walk-simple parts))
+    (:values (walk-values parts))
+    (:destructure (walk-destructure parts))
+    (:lambda (walk-lambda parts))
+    (:functions (walk-functions parts nil))
+    (:recursive (walk-functions parts t))
+    (:do (walk-do parts))
+    (:clauses (walk-clauses parts))
+    (:handlers (walk-handlers parts))
+    (:names (walk-names parts))
+    (:loop (walk-loop parts))))
+
+
+;;; Definitions
 
 (defun walk-datum-all (nodes)
   "Walk NODES as data."
   (dolist (node nodes)
     (walk-datum node)))
 
+(defun walk-definition (head parts form)
+  "Walk a definition form: HEAD, the node of defun or the like, PARTS,
+the nodes after it, and FORM, what the table says of it."
+  (let ((kind (form-kind form))
+        (shape (form-shape form)))
+    (emit-symbol head (ecase kind
+                        (:function "definer")
+                        (:variable "definerVariable")
+                        ((:type :package) "definerType")))
+    (let ((name (first parts))
+          (name-type (ecase kind
+                       (:function "functionName")
+                       (:variable "variableName")
+                       (:type "typeName")
+                       (:package "packageName")))
+          (rest (rest parts)))
+      (when name
+        (cond ((symbol-node-p name)
+               (emit-symbol name name-type))
+              ((list-node-p name)
+               (walk-skipped-children name)
+               (let ((inside (code-children name)))
+                 (cond ((eq kind :function)
+                        (emit-node name name-type))
+                       ((and inside (symbol-node-p (first inside)))
+                        (emit-symbol (first inside) name-type)
+                        (walk-datum-all (rest inside)))))))
+        (ecase shape
+          (:lambda-list
+           (let ((list (find :list rest :key #'node-kind)))
+             (if list
+                 (let ((before (subseq rest 0 (position list rest)))
+                       (after (rest (member list rest))))
+                   (walk-datum-all before)
+                   (walk-body after (lambda-list-names list)))
+                 (walk-all rest))))
+          (:code (walk-all rest))
+          (:data (walk-datum-all rest)))))))
+
+
+;;; Calls
+
+(defun walk-head (head)
+  "Record HEAD, the symbol that begins a call: a local function when one
+is in scope, else a function call, unless its spelling says otherwise."
+  (let* ((lower (bare-name head))
+         (type (or (static-type lower)
+                   (and (member lower *local-functions* :test #'string=)
+                        "localFunction")
+                   "functionCall")))
+    (emit-symbol head type)))
+
 (defun walk-call (node items)
   "Walk the list NODE, whose code is ITEMS, as a call, a binding or
-definition form, or a macro use."
+definition form, or a macro use, as the table of forms says."
   (declare (ignore node))
   (let ((head (first items))
         (parts (rest items)))
@@ -455,44 +606,24 @@ definition form, or a macro use."
            (walk-all items))
           (t
            (let* ((text (text-of head))
-                  (lower (bare-name head))
-                  (kind (and (not (uninterned-p text))
-                             (definer-kind text))))
-             (cond (kind (walk-definition head parts kind))
-                   ((member lower '("let" "let*") :test #'string=)
-                    (emit-symbol head "special")
-                    (walk-let parts))
-                   ((member lower '("dolist" "dotimes") :test #'string=)
-                    (emit-symbol head "special")
-                    (walk-simple-binder parts))
-                   ((string= lower "multiple-value-bind")
-                    (emit-symbol head "special")
-                    (walk-multiple-value-bind parts))
-                   ((string= lower "destructuring-bind")
-                    (emit-symbol head "special")
-                    (walk-destructuring-bind parts))
-                   ((string= lower "lambda")
-                    (emit-symbol head "special")
-                    (walk-lambda parts))
-                   ((string= lower "loop")
-                    (emit-symbol head "special")
-                    (walk-loop parts))
-                   ((member lower '("quote" "declare") :test #'string=)
-                    (emit-symbol head "special")
-                    (walk-datum-all parts))
-                   ((or (special-form-name-p text) (standard-macro-p text))
-                    (emit-symbol head "special")
-                    (walk-all parts))
-                   (t
-                    (walk-head head)
-                    (walk-all parts))))))))
-
-(defun walk-head (head)
-  "Record HEAD, the symbol that begins a call, as a function call unless
-its spelling says otherwise."
-  (let* ((lower (bare-name head))
-         (type (or (static-type lower) "functionCall")))
-    (emit-symbol head type)))
+                  (form (and (not (uninterned-p text))
+                             (not (member (bare-name head) *local-functions*
+                                          :test #'string=))
+                             (find-form text))))
+             (case (and form (form-role form))
+               (:definer (walk-definition head parts form))
+               (:binder
+                (emit-symbol head "special")
+                (walk-binder (form-shape form) parts))
+               (:data
+                (emit-symbol head "special")
+                (walk-datum-all parts))
+               (:special
+                (emit-symbol head "special")
+                (walk-all parts))
+               (t
+                (walk-head head)
+                (walk-all parts))))))))
 
 
 ;;; Entry point
@@ -518,6 +649,7 @@ offsets counted in UTF-16 code units.  FEATURES decide #+ and #-."
         (*tokens* '())
         (*quoted* nil)
         (*locals* '())
+        (*local-functions* '())
         (units (utf16-offsets text)))
     (walk-all (scan text :features features))
     (let ((end 0)

@@ -971,6 +971,10 @@
         "description": "A variable bound by let and the like."
       },
       {
+        "id": "localFunction",
+        "description": "A function bound by flet or labels."
+      },
+      {
         "id": "functionCall",
         "description": "The head of a call."
       }
@@ -1074,6 +1078,9 @@
           ],
           "localVariable": [
             "variable.other.local.commonlisp"
+          ],
+          "localFunction": [
+            "entity.name.function.local.commonlisp"
           ],
           "functionCall": [
             "entity.name.function.call.commonlisp"

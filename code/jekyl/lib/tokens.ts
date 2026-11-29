@@ -45,6 +45,7 @@ export const TOKEN_SCOPES: Record<string, string> = {
   barSymbol: "variable.other.commonlisp",
   parameter: "variable.parameter.commonlisp",
   localVariable: "variable.other.local.commonlisp",
+  localFunction: "entity.name.function.local.commonlisp",
   functionCall: "entity.name.function.call.commonlisp"
 };
 

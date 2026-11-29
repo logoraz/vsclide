@@ -36,6 +36,12 @@
                 #:token-start
                 #:token-end
                 #:token-type)
+  (:import-from :clide/lib/forms
+                #:find-form
+                #:define-forms
+                #:form-role
+                #:form-kind
+                #:form-shape)
   (:import-from :clide/lib/slynk-wire
                 #:wire-error
                 #:sym
@@ -488,3 +494,67 @@ flexi-streams defaults to CRLF, as on Windows."
       (dolist (token (tokenize text))
         (is (<= end (token-start token) (token-end token)))
         (setf end (token-end token))))))
+
+
+;;; Forms
+
+(test forms-table
+  "The table says what a form does, by name, with or without a package."
+  (is (eq :definer (form-role (find-form "defun"))))
+  (is (eq :function (form-kind (find-form "CL:DEFUN"))))
+  (is (eq :recursive (form-shape (find-form "labels"))))
+  (is (eq :type (form-kind (find-form "asdf:defsystem"))))
+  (is (eq :definer (form-role (find-form "define-anything"))))
+  (is (null (find-form "frobnicate"))))
+
+(test forms-can-be-added
+  "A form the table did not know is known once it is defined."
+  (let ((name (format nil "locutus-~a" (random 1000000))))
+    (is (null (find-form name)))
+    (define-forms :binder (list name) :shape :let)
+    (is (eq :let (form-shape (find-form name))))
+    (is (equal (list (cons "special" name) '("localVariable" . "x")
+                     '("localVariable" . "x"))
+               (typed (format nil "(~a ((x y)) x)" name))))))
+
+(test tokens-local-functions
+  "flet and labels name local functions, in scope where the form says."
+  (is (equal '(("special" . "flet") ("localFunction" . "h")
+               ("parameter" . "x") ("parameter" . "x")
+               ("localFunction" . "h"))
+             (typed "(flet ((h (x) x)) (h y))")))
+  (is (equal '(("special" . "flet") ("localFunction" . "h")
+               ("functionCall" . "h") ("localFunction" . "h"))
+             (typed "(flet ((h () (h))) (h))")))
+  (is (equal '(("special" . "labels") ("localFunction" . "h")
+               ("localFunction" . "h") ("localFunction" . "h"))
+             (typed "(labels ((h () (h))) (h))"))))
+
+(test tokens-loop-variables
+  "The variables of loop are bound, its words special."
+  (is (equal '(("special" . "loop") ("special" . "for")
+               ("localVariable" . "x") ("special" . "in")
+               ("special" . "collect") ("functionCall" . "f")
+               ("localVariable" . "x"))
+             (typed "(loop for x in xs collect (f x))")))
+  (is (equal '(("special" . "loop") ("special" . "for")
+               ("localVariable" . "a") ("localVariable" . "b")
+               ("special" . "=") ("special" . "collect")
+               ("localVariable" . "a"))
+             (typed "(loop for (a . b) = l collect a)"))))
+
+(test tokens-other-binders
+  "do, handler-case, with-slots and with-gensyms bind for their bodies."
+  (is (equal '(("special" . "do") ("localVariable" . "i")
+               ("localVariable" . "i"))
+             (typed "(do ((i x)) (y) i)")))
+  (is (equal '(("special" . "handler-case") ("functionCall" . "f")
+               ("parameter" . "e") ("functionCall" . "g")
+               ("parameter" . "e"))
+             (typed "(handler-case (f) (error (e) (g e)))")))
+  (is (equal '(("special" . "with-slots") ("localVariable" . "a")
+               ("localVariable" . "a"))
+             (typed "(with-slots (a) o a)")))
+  (is (equal '(("special" . "with-gensyms") ("localVariable" . "g")
+               ("localVariable" . "g"))
+             (typed "(with-gensyms (g) g)"))))
