@@ -19,8 +19,7 @@
                              (:file "reader")
                              (:file "lexicon")
                              (:file "forms" :depends-on ("lexicon"))
-                             (:file "tokens" :depends-on ("reader" "lexicon"
-                                                          "forms"))))
+                             (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"
                 :depends-on ("lib")

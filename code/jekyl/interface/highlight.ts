@@ -44,6 +44,15 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     textDecoration: "none; color: #707070 !important;",
   });
 
+  /**
+   * The suppressed spans of each open file, from the very tokens that
+   * colour it, so the dimming and the colour never disagree.
+   */
+  private readonly dimmed = new Map<
+    string,
+    { version: number; spans: Span[] }
+  >();
+
   /** RULES are those the Lisp has reported; see Indentation. */
   constructor(
     private readonly ide: Ide,
@@ -57,10 +66,8 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
       this.changed,
       this.dim,
       vscode.window.onDidChangeVisibleTextEditors(() => this.dimAll()),
-      vscode.workspace.onDidChangeTextDocument((change) => {
-        for (const editor of vscode.window.visibleTextEditors) {
-          if (editor.document === change.document) this.dimEditor(editor);
-        }
+      vscode.workspace.onDidCloseTextDocument((document) => {
+        this.dimmed.delete(document.uri.toString());
       }),
       new vscode.Disposable(() => clearTimeout(this.timer)),
       new vscode.Disposable(
@@ -109,10 +116,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
   /** Ask for the open files to be coloured again, soon. */
   private refresh(): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.changed.fire();
-      this.dimAll();
-    }, SETTLE);
+    this.timer = setTimeout(() => this.changed.fire(), SETTLE);
   }
 
   /** Dim the suppressed forms of every visible Lisp editor. */
@@ -122,23 +126,35 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     }
   }
 
-  /** Dim the suppressed forms of EDITOR, or undim it when off. */
+  /**
+   * Dim the suppressed forms of EDITOR as the last tokens of its file
+   * said; leave it be when the text has moved on since, as the tokens
+   * for the new text are on their way.
+   */
   private dimEditor(editor: vscode.TextEditor): void {
     const { document } = editor;
     if (document.languageId !== "commonlisp") return;
-    const config = vscode.workspace.getConfiguration("vsclide.highlighting");
-    const ranges = config.get<boolean>("suppressedForms", true)
-      ? scan(document.getText(), () => false, this.features)
-          .filter((span) => span.kind === "suppressed")
-          .map(
-            (span) =>
-              new vscode.Range(
-                document.positionAt(span.start),
-                document.positionAt(span.end),
-              ),
-          )
-      : [];
+    const kept = this.dimmed.get(document.uri.toString());
+    if (kept && kept.version !== document.version) return;
+    const ranges = (kept?.spans ?? []).map(
+      (span) =>
+        new vscode.Range(
+          document.positionAt(span.start),
+          document.positionAt(span.end),
+        ),
+    );
     editor.setDecorations(this.dim, ranges);
+  }
+
+  /** Remember the suppressed SPANS of DOCUMENT and dim them. */
+  private keep(document: vscode.TextDocument, spans: Span[]): void {
+    this.dimmed.set(document.uri.toString(), {
+      version: document.version,
+      spans: spans.filter((span) => span.kind === "suppressed"),
+    });
+    for (const editor of vscode.window.visibleTextEditors) {
+      if (editor.document === document) this.dimEditor(editor);
+    }
   }
 
   /**
@@ -185,6 +201,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
         suppressed: suppressed && this.features.known,
       });
     } else if (!macros && !suppressed) {
+      this.keep(document, []);
       return builder.build();
     } else {
       spans = scan(
@@ -193,6 +210,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
         this.features,
       ).filter((span) => suppressed || span.kind === "macro");
     }
+    this.keep(document, spans);
     for (const piece of byLine(text, spans)) {
       builder.push(
         piece.line,
