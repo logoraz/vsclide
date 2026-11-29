@@ -1,7 +1,14 @@
 import * as vscode from "vscode";
 import { Ide } from "../base/ide";
 import { Completion, tidyDocumentation } from "../base/language";
-import { contextAt, flexScore, symbolBefore, wordsIn } from "../lib/completion";
+import {
+  DocumentSymbol,
+  contextAt,
+  plainSymbols,
+  rankSymbols,
+  symbolBefore,
+  wordsIn,
+} from "../lib/completion";
 import { packageAt } from "../lib/forms";
 
 /** Where completions come from. */
@@ -32,6 +39,18 @@ export function itemKind(kind: string): vscode.CompletionItemKind {
   return vscode.CompletionItemKind.Text;
 }
 
+/** What clide's reader says a symbol is, as an item kind. */
+const DOCUMENT_KINDS: Record<string, vscode.CompletionItemKind> = {
+  function: vscode.CompletionItemKind.Function,
+  macro: vscode.CompletionItemKind.Keyword,
+  generic: vscode.CompletionItemKind.Method,
+  variable: vscode.CompletionItemKind.Variable,
+  constant: vscode.CompletionItemKind.Constant,
+  class: vscode.CompletionItemKind.Class,
+  type: vscode.CompletionItemKind.TypeParameter,
+  keyword: vscode.CompletionItemKind.EnumMember,
+};
+
 /** A completion item that remembers what to look up for its popup. */
 class LispItem extends vscode.CompletionItem {
   /** The symbol to ask slynk about, or undefined for a local word. */
@@ -44,8 +63,11 @@ class LispItem extends vscode.CompletionItem {
  * follows, read at each request:
  *
  *   vsclide.completion.enabled        switch it off
- *   vsclide.completion.mode           slynk, or document for the words of
- *                                     the file, which needs no Lisp
+ *   vsclide.completion.mode           slynk, or document for the symbols
+ *                                     of the file, which needs no Lisp
+ *                                     image; clide's reader finds them,
+ *                                     and until it is up the words of
+ *                                     the file stand in
  *   vsclide.completion.limit          how many items at most
  *   vsclide.completion.documentation  arglist and docstring beside the
  *                                     highlighted item
@@ -58,6 +80,11 @@ class LispItem extends vscode.CompletionItem {
 export class CompletionProvider implements vscode.CompletionItemProvider {
   /** The characters that open the list besides typing a name. */
   static readonly triggerCharacters = [":"];
+
+  /** The symbols clide found, for the document version they are of. */
+  private cached:
+    | { uri: string; version: number; symbols: DocumentSymbol[] }
+    | undefined;
 
   constructor(private readonly ide: Ide) {}
 
@@ -79,7 +106,7 @@ export class CompletionProvider implements vscode.CompletionItemProvider {
     const range = new vscode.Range(document.positionAt(typed.start), position);
     const items =
       mode === "document"
-        ? this.fromDocument(text, typed.name, limit)
+        ? await this.fromDocument(document, typed.name, limit)
         : await this.fromSlynk(typed.name, packageName, limit);
 
     // The matches depend on what is typed, which is not always the
@@ -141,21 +168,40 @@ export class CompletionProvider implements vscode.CompletionItemProvider {
     });
   }
 
-  private fromDocument(
-    text: string,
+  /**
+   * The symbols of DOCUMENT, from clide's reader, once per version of
+   * the text. While clide is not up, or cannot answer, the words of the
+   * text stand in, and are not kept.
+   */
+  private async symbolsOf(
+    document: vscode.TextDocument,
+  ): Promise<DocumentSymbol[]> {
+    const uri = document.uri.toString();
+    const cached = this.cached;
+    if (cached && cached.uri === uri && cached.version === document.version) {
+      return cached.symbols;
+    }
+    const symbols = await this.ide.documentSymbols(document.getText());
+    if (!symbols) return plainSymbols(wordsIn(document.getText()));
+    this.cached = { uri, version: document.version, symbols };
+    return symbols;
+  }
+
+  private async fromDocument(
+    document: vscode.TextDocument,
     prefix: string,
     limit: number,
-  ): LispItem[] {
-    const scored: { word: string; score: number }[] = [];
-    for (const word of wordsIn(text)) {
-      if (word.toLowerCase() === prefix.toLowerCase()) continue;
-      const score = flexScore(prefix, word);
-      if (score !== undefined) scored.push({ word, score });
-    }
-    scored.sort((a, b) => b.score - a.score || a.word.localeCompare(b.word));
-    return scored.slice(0, limit).map(({ word }) => {
-      const item = new LispItem(word, vscode.CompletionItemKind.Text);
-      item.detail = "in this file";
+  ): Promise<LispItem[]> {
+    const symbols = rankSymbols(prefix, await this.symbolsOf(document), limit);
+    return symbols.map((symbol) => {
+      const item = new LispItem(
+        symbol.name,
+        DOCUMENT_KINDS[symbol.kind] ?? vscode.CompletionItemKind.Text,
+      );
+      item.detail =
+        symbol.kind === "symbol" || symbol.kind === "keyword"
+          ? "in this file"
+          : `${symbol.kind} in this file`;
       return item;
     });
   }

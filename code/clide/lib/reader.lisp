@@ -65,7 +65,10 @@ in source order, skipped input included. DETAIL is the reason for a
           ((vectorp result) :vector)
           ((find first "'`,") :quote)
           ((and (char= first #\#) (< (1+ start) (length text)))
-           (if (char= (char text (1+ start)) #\') :quote :dispatch))
+           (case (char text (1+ start))
+             (#\' :quote)
+             (#\: :symbol)
+             (t :dispatch)))
           ((char= first #\:) :keyword)
           (t :symbol))))
 

@@ -26,6 +26,11 @@ export class Session {
     private readonly launch: () => LaunchOptions | Promise<LaunchOptions>,
   ) {}
 
+  /** True once clide has been started and has not exited. */
+  get running(): boolean {
+    return this.current !== undefined;
+  }
+
   /** Return the connected client, starting clide if needed. */
   ensure(): Promise<RpcClient> {
     if (!this.starting) {

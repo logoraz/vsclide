@@ -20,6 +20,8 @@
                 #:register-sticker-methods)
   (:import-from :clide/base/indentation
                 #:register-indentation-methods)
+  (:import-from :clide/base/document
+                #:register-document-methods)
   (:export #:main)
   (:documentation "Entry point for the clide process."))
 
@@ -31,11 +33,12 @@
 (defun register-builtin-methods (server)
   "Register the built-in methods on SERVER: ping, the ide/ methods and
 the debugger, inspector, language, compiler, sticker and indentation
-methods."
+methods, and the document methods."
   (register-method server "ping"
                    (lambda (params)
                      (declare (ignore params))
                      "pong"))
+  (register-document-methods server)
   (let ((ide (register-ide-methods server)))
     (register-debugger-methods ide)
     (register-inspector-methods ide)

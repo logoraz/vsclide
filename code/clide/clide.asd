@@ -29,7 +29,8 @@
                              (:file "inspector" :depends-on ("ide"))
                              (:file "language"  :depends-on ("ide" "location"))
                              (:file "compiler"  :depends-on ("ide" "location"))
-                             (:file "indentation" :depends-on ("ide"))))
+                             (:file "indentation" :depends-on ("ide"))
+                             (:file "document"  :depends-on ("ide"))))
                (:module "interface"
                 :pathname "./"
                 :depends-on ("lib" "base")

@@ -1,3 +1,4 @@
+import { DocumentSymbol } from "../lib/completion";
 import { SourceLocation, parseLocation } from "./debugger";
 
 /** A run of characters of a completion that the typed pattern matched. */
@@ -88,6 +89,16 @@ export function parseCompletions(value: unknown): Completion[] {
       start: num(chunk.start),
       text: text(chunk.text),
     })),
+  }));
+}
+
+/** Return the symbols in VALUE, the reply to document/symbols. */
+export function parseDocumentSymbols(value: unknown): DocumentSymbol[] {
+  const p = (value ?? {}) as Params;
+  return array(p.symbols).map((symbol) => ({
+    name: text(symbol.name),
+    kind: text(symbol.kind),
+    count: num(symbol.count) || 1,
   }));
 }
 

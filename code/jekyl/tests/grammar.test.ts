@@ -77,6 +77,11 @@ test("special operators and macros", async () => {
   await expectScope("(loop for i below 3)", "loop", "keyword.control");
 });
 
+test("defsystem, an ASDF macro, is coloured as one", async () => {
+  await expectScope('(defsystem "locutus")', "defsystem", "keyword.control");
+  await expectScope('(asdf:defsystem "x")', "asdf:defsystem", "keyword.control");
+});
+
 test("symbols: keywords, specials, constants, packages", async () => {
   await expectScope("(f :ok)", ":ok", "constant.other.keyword");
   await expectScope("(f *special*)", "*special*", "variable.other.special");

@@ -6,6 +6,8 @@ import {
   shiftRange,
   symbolAround,
   symbolBefore,
+  plainSymbols,
+  rankSymbols,
   wordsIn,
 } from "../lib/completion";
 
@@ -121,4 +123,34 @@ test("flexScore prefers prefixes, runs and part starts", () => {
   assert.ok(score("mul", "multiple-value-bind") > score("mul", "simulate"));
   assert.ok(score("mvb", "multiple-value-bind") > score("mvb", "emvab"));
   assert.ok(score("foo", "foo") > score("foo", "foobar"));
+});
+
+test("rankSymbols puts a definition ahead of a use", () => {
+  const symbols = [
+    { name: "frob-use", kind: "symbol", count: 1 },
+    { name: "frob-def", kind: "function", count: 1 },
+  ];
+  assert.deepEqual(
+    rankSymbols("frob", symbols, 10).map((s) => s.name),
+    ["frob-def", "frob-use"],
+  );
+});
+
+test("rankSymbols leaves out the prefix itself and non-matches", () => {
+  const symbols = plainSymbols(["frob", "frobnicate", "unrelated"]);
+  assert.deepEqual(
+    rankSymbols("frob", symbols, 10).map((s) => s.name),
+    ["frobnicate"],
+  );
+});
+
+test("rankSymbols prefers the more frequent and honours the limit", () => {
+  const symbols = [
+    { name: "frob-a", kind: "symbol", count: 1 },
+    { name: "frob-b", kind: "symbol", count: 8 },
+  ];
+  assert.deepEqual(
+    rankSymbols("frob", symbols, 1).map((s) => s.name),
+    ["frob-b"],
+  );
 });

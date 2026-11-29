@@ -250,7 +250,7 @@
             "document"
           ],
           "default": "slynk",
-          "description": "slynk: symbols from the Lisp. document: words of the file, no Lisp needed."
+          "description": "slynk: symbols from the Lisp. document: symbols of the file as clide's reader sees them (no strings or comments), no Lisp image needed."
         },
         "vsclide.completion.limit": {
           "type": "number",

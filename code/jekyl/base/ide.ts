@@ -19,9 +19,11 @@ import {
   parseCompileResult,
   parseCompletions,
   parseDefinitions,
+  parseDocumentSymbols,
   parseReferences,
   Reference,
 } from "./language";
+import { DocumentSymbol } from "../lib/completion";
 import { LiveRule, toLiveRules } from "../lib/indent-rules";
 import { LaunchOptions, LispProcess, startSlynk } from "./process";
 import {
@@ -857,6 +859,30 @@ export class Ide {
     if (known) return known;
     await this.session.ensure();
     return this.open(host, port, "attached", name);
+  }
+
+  /**
+   * Return the symbols of TEXT as clide's reader finds them, with
+   * FEATURES, names such as "sbcl", deciding #+ and #-. It needs no
+   * connection but does need clide: when that is not running yet this
+   * starts it in the background and returns undefined, as it does when
+   * clide cannot answer, so that the caller falls back on what it has.
+   */
+  async documentSymbols(
+    text: string,
+    features?: string[],
+  ): Promise<DocumentSymbol[] | undefined> {
+    if (!this.session.running) {
+      void this.session.ensure().catch(() => undefined);
+      return undefined;
+    }
+    try {
+      return parseDocumentSymbols(
+        await this.session.request("document/symbols", { text, features }),
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   /**

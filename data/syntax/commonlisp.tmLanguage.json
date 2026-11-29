@@ -222,6 +222,10 @@
           "name": "keyword.control.commonlisp"
         },
         {
+          "match": "(?i)(?<=\\()\\s*(?:asdf:)?defsystem(?=[\\s()]|$)",
+          "name": "keyword.control.commonlisp"
+        },
+        {
           "name": "punctuation.section.expression.begin.commonlisp",
           "match": "\\("
         },

@@ -7,6 +7,7 @@ import {
   noteSeverity,
   parseCompileResult,
   parseCompletions,
+  parseDocumentSymbols,
   parseDefinitions,
   summarize,
   tidyDocumentation,
@@ -157,4 +158,14 @@ test("the settings default names every kind in search order", () => {
     manifest.contributes.configuration.properties["vsclide.references.kinds"];
   assert.deepEqual(setting.default, [...XREF_KINDS]);
   assert.deepEqual(setting.items.enum, [...XREF_KINDS]);
+});
+
+test("parseDocumentSymbols reads names, kinds and counts", () => {
+  assert.deepEqual(
+    parseDocumentSymbols({
+      symbols: [{ name: "foo", kind: "function", count: 3 }],
+    }),
+    [{ name: "foo", kind: "function", count: 3 }],
+  );
+  assert.deepEqual(parseDocumentSymbols({}), []);
 });

@@ -174,3 +174,45 @@ export function flexScore(
   if (have.startsWith(want)) score += 10;
   return score - (have.length - want.length) / 100;
 }
+
+/** A symbol of a document: what it is called and what it does there. */
+export interface DocumentSymbol {
+  name: string;
+  /** "function", "macro", "variable", ... for what a definition makes
+   * of it, else "symbol" or "keyword". */
+  kind: string;
+  /** How often it occurs in the document. */
+  count: number;
+}
+
+/** Return WORDS as symbols that are all plain, seen once. */
+export function plainSymbols(words: string[]): DocumentSymbol[] {
+  return words.map((name) => ({ name, kind: "symbol", count: 1 }));
+}
+
+/**
+ * Return the symbols of SYMBOLS that PREFIX matches, best first and at
+ * most LIMIT: by how well the letters match, then a definition ahead of
+ * a use, then the more frequent. The symbol that is the prefix itself
+ * is left out, as what is being typed completes to nothing new.
+ */
+export function rankSymbols(
+  prefix: string,
+  symbols: DocumentSymbol[],
+  limit: number,
+): DocumentSymbol[] {
+  const scored: { symbol: DocumentSymbol; score: number }[] = [];
+  for (const symbol of symbols) {
+    if (symbol.name.toLowerCase() === prefix.toLowerCase()) continue;
+    const match = flexScore(prefix, symbol.name);
+    if (match === undefined) continue;
+    const defined = symbol.kind !== "symbol" && symbol.kind !== "keyword";
+    const score =
+      match + (defined ? 3 : 0) + Math.min(Math.log2(symbol.count), 3) * 0.3;
+    scored.push({ symbol, score });
+  }
+  scored.sort(
+    (a, b) => b.score - a.score || a.symbol.name.localeCompare(b.symbol.name),
+  );
+  return scored.slice(0, limit).map(({ symbol }) => symbol);
+}

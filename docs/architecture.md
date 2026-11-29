@@ -325,8 +325,12 @@ vsclide/
   - Completion is asked for again at each key, since matches depend on
     the whole pattern, and is skipped in strings and comments
   - Arglist and documentation arrive on `resolveCompletionItem`
-  - A second backend, `document`, completes from the words of the file
-    with no Lisp
+  - A second backend, `document`, completes from the symbols of the file
+    with no Lisp image: clide's reader (`lib/reader.lisp`, on eclector)
+    answers `document/symbols`, leaving out strings, comments and the
+    `#+`/`#-` branches not taken, and telling definitions from uses
+  - Symbols are fetched once per document version; until clide is up
+    (the first request starts it) the words of the text stand in
   - Automatic or on-request-only completion is the editor's quick
     suggestions setting for Lisp files, which is the user's to set; for
     request only, put this in settings.json:
@@ -491,16 +495,12 @@ vsclide/
 
 In this order.
 
-### 1. Eclector completion backend
+### 1. Eclector completion backend (reader and `document` mode done)
 
-- A Lisp-side reader that tolerates incomplete and erroneous source,
-  built on eclector; it is the base of the editing arm
-- The lighter completion mode: no slynk needed, served by clide; the
-  `document` backend in `interface/completion.ts` is the seam, and
-  `vsclide.completion.mode` gains the new value
-- `eclector` and a tokenizer return to `clide.asd`; ocicl currently
-  fails to extract eclector ("file name contained an unexpected NUL
-  byte"), which must be resolved first
+- The reader and the `document` mode built on it are in; what remains
+  is the target Lisp's features reaching `document/symbols` (it uses
+  clide's own `*features*` unless given), and scoring by role beyond
+  definition versus use
 
 ### 2. Syntax highlighting guided by the eclector reader
 

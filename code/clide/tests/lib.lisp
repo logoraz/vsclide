@@ -304,13 +304,13 @@ flexi-streams defaults to CRLF, as on Windows."
 
 (test reader-atoms
   "Each kind of atom is told apart and covers exactly its own text."
-  (let* ((text "foo :kw \"s\" #\\a 12 'x #'f #(1 2) pkg:sym")
+  (let* ((text "foo :kw \"s\" #\\a 12 'x #'f #(1 2) pkg:sym #:g")
          (nodes (scan text)))
     (is (equal '(:symbol :keyword :string :character :number
-                 :quote :quote :vector :symbol)
+                 :quote :quote :vector :symbol :symbol)
                (kinds nodes)))
     (is (equal '("foo" ":kw" "\"s\"" "#\\a" "12" "'x" "#'f" "#(1 2)"
-                 "pkg:sym")
+                 "pkg:sym" "#:g")
                (spans text nodes)))))
 
 (test reader-nested-lists
