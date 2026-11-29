@@ -159,13 +159,20 @@ class Scanner {
     if (start >= n) return n;
     const expressionEnd = this.form(start, true, false);
     const formStart = this.skip(expressionEnd);
-    if (formStart >= n) return n;
     const truth = live
       ? this.features.test(text.slice(start, expressionEnd))
       : undefined;
     const plus = text[i + 1] === "+";
     const hidden =
       truth !== undefined && (plus ? truth === false : truth === true);
+    if (formStart >= n) {
+      // No form yet: the reader macro and its expression are drawn
+      // suppressed already, as they will be once a form follows.
+      if (hidden) {
+        this.spans.push({ start: i, end: expressionEnd, kind: "suppressed" });
+      }
+      return n;
+    }
     const end = this.form(formStart, quoted, live && !hidden);
     if (hidden) this.spans.push({ start: i, end, kind: "suppressed" });
     return end;

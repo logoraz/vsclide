@@ -72,6 +72,12 @@ test("without an image only what is certain is suppressed", () => {
   ]);
 });
 
+test("a suppressed reader macro is drawn before it has a form", () => {
+  assert.deepEqual(found("#+(or)", []), ["suppressed:#+(or)"]);
+  assert.deepEqual(found("(a)\n#+nil\n", []), ["suppressed:#+nil"]);
+  assert.deepEqual(found("#+sbcl", []), []);
+});
+
 test("a suppressed form hides the macros inside it", () => {
   assert.deepEqual(found("#+nil (my-with (my-with x))", ["my-with"]), [
     "suppressed:#+nil (my-with (my-with x))",
