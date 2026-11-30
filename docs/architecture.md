@@ -98,6 +98,6 @@ Rules:
 
 ## Packaging
 
-- Linux only, for now
+- Linux & Windows only, for now
 - `npm run package` builds a VSIX with `vsce`; it carries
   `ocicl.csv`, not the dependencies

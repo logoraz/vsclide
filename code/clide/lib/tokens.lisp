@@ -14,7 +14,10 @@
                 #:find-form
                 #:form-role
                 #:form-kind
-                #:form-shape)
+                #:form-shape
+                #:form-code-keys
+                #:form-lambda-keys
+                #:form-slot-keys)
   (:export #:tokenize
            #:token-start
            #:token-end
@@ -295,24 +298,61 @@ say it is."
 *LOCALS*."
   (cons (bind node type) type))
 
-(defun lambda-list-names (node)
+(defun walk-type-name (node)
+  "Record the symbol NODE as a type name, unless its spelling says it is
+something else, as t."
+  (emit-symbol node (or (static-type (bare-name node)) "typeName")))
+
+(defun walk-type-names (node)
+  "Walk NODE, a type name or a list of them."
+  (cond ((list-node-p node)
+         (walk-skipped-children node)
+         (dolist (item (code-children node))
+           (walk-type-names item)))
+        ((variable-node-p node) (walk-type-name node))
+        (t (walk-datum node))))
+
+(defun walk-specializer (node)
+  "Walk NODE, the specializer of a parameter: a type name, or a list of
+an operator and the forms it takes, as (eql form)."
+  (cond ((and (list-node-p node) (code-children node))
+         (walk-skipped-children node)
+         (let ((items (code-children node)))
+           (if (symbol-node-p (first items))
+               (emit-symbol (first items) "typeName")
+               (walk-datum (first items)))
+           (dolist (item (rest items))
+             (walk-code item))))
+        ((variable-node-p node) (walk-type-name node))
+        (t (walk-datum node))))
+
+(defun lambda-list-names (node &optional specialized)
   "Record the lambda list NODE: its parameters, its keywords and the
 code of its defaults.  Return the names bound, as an alist of name and
-token type for *LOCALS*."
+token type for *LOCALS*.  When SPECIALIZED, a required parameter may be
+a list of the name and a specializer."
   (let ((names '()))
     (labels ((visit (list)
                (walk-skipped-children list)
                (dolist (item (code-children list))
                  (cond ((variable-node-p item)
-                        (if (lambda-keyword-p (bare-name item))
-                            (emit-node item "lambdaKeyword")
-                            (push (bound item "parameter") names)))
+                        (cond ((lambda-keyword-p (bare-name item))
+                               (setf specialized nil)
+                               (emit-node item "lambdaKeyword"))
+                              (t (push (bound item "parameter") names))))
                        ((eq :list (node-kind item))
                         (let ((parts (code-children item)))
                           (cond ((and parts (eq :list (node-kind
                                                        (first parts))))
                                  (visit (first parts))
                                  (walk-all (rest parts)))
+                                ((and parts specialized
+                                      (variable-node-p (first parts)))
+                                 (push (bound (first parts) "parameter")
+                                       names)
+                                 (when (rest parts)
+                                   (walk-specializer (second parts)))
+                                 (walk-datum-all (cddr parts)))
                                 ((and parts (variable-node-p (first parts)))
                                  (push (bound (first parts) "parameter")
                                        names)
@@ -543,6 +583,86 @@ and everything else is code with those variables in scope."
   (dolist (node nodes)
     (walk-datum node)))
 
+(defun code-key-p (node keys)
+  "True when NODE is a keyword whose lower case spelling is in KEYS."
+  (and (eq :keyword (node-kind node))
+       (member (bare-name node) keys :test #'string=)
+       t))
+
+(defun walk-class-slot (node keys)
+  "Walk NODE, a slot of a class: a name, or a list of the name and
+options.  The form after a keyword of KEYS is code, the rest data."
+  (cond ((list-node-p node)
+         (walk-skipped-children node)
+         (let ((code nil))
+           (dolist (item (code-children node))
+             (cond (code (walk-code item)
+                         (setf code nil))
+                   (t (walk-datum item)
+                      (setf code (code-key-p item keys)))))))
+        (t (walk-datum node))))
+
+(defun walk-class-option (node keys)
+  "Walk NODE, an option of a class: a list of a keyword and its
+arguments, which are code when the keyword is one of KEYS."
+  (cond ((list-node-p node)
+         (walk-skipped-children node)
+         (let ((items (code-children node)))
+           (when items
+             (walk-datum (first items))
+             (if (code-key-p (first items) keys)
+                 (dolist (item (rest items))
+                   (walk-code item))
+                 (walk-datum-all (rest items))))))
+        (t (walk-datum node))))
+
+(defun walk-class (parts keys)
+  "Walk PARTS, the nodes after the name of a class: its superclasses,
+its slots and its options, the code being what KEYS say."
+  (when parts
+    (walk-type-names (first parts)))
+  (let ((slots (second parts)))
+    (cond ((list-node-p slots)
+           (walk-skipped-children slots)
+           (dolist (slot (code-children slots))
+             (walk-class-slot slot keys)))
+          (slots (walk-datum slots))))
+  (dolist (option (cddr parts))
+    (walk-class-option option keys)))
+
+(defun walk-struct-slot (node)
+  "Walk NODE, a slot of a structure: a name, or a list of the name, its
+default, which is code, and its options, which are data."
+  (cond ((list-node-p node)
+         (walk-skipped-children node)
+         (let ((items (code-children node)))
+           (when items
+             (walk-datum (first items)))
+           (when (rest items)
+             (walk-code (second items)))
+           (walk-datum-all (cddr items))))
+        (t (walk-datum node))))
+
+(defun walk-struct-option (node lambda-keys slot-keys)
+  "Walk NODE, an option of a structure, as (:key argument...), data but
+for the lambda list that follows the name in an option of LAMBDA-KEYS
+and the slots that follow it in an option of SLOT-KEYS."
+  (cond ((list-node-p node)
+         (walk-skipped-children node)
+         (let ((items (code-children node)))
+           (cond ((and items (code-key-p (first items) lambda-keys)
+                       (list-node-p (third items)))
+                  (walk-datum-all (subseq items 0 2))
+                  (lambda-list-names (third items))
+                  (walk-datum-all (cdddr items)))
+                 ((and items (code-key-p (first items) slot-keys))
+                  (walk-datum (first items))
+                  (when (second items)
+                    (walk-type-names (second items)))
+                  (mapc #'walk-struct-slot (cddr items)))
+                 (t (walk-datum-all items)))))
+        (t (walk-datum node))))
+
 (defun walk-definition (head parts form)
   "Walk a definition form: HEAD, the node of defun or the like, PARTS,
 the nodes after it, and FORM, what the table says of it."
@@ -569,17 +689,25 @@ the nodes after it, and FORM, what the table says of it."
                         (emit-node name name-type))
                        ((and inside (symbol-node-p (first inside)))
                         (emit-symbol (first inside) name-type)
-                        (walk-datum-all (rest inside)))))))
+                        (if (eq shape :struct)
+                            (dolist (option (rest inside))
+                              (walk-struct-option
+                               option (form-lambda-keys form)
+                               (form-slot-keys form)))
+                            (walk-datum-all (rest inside))))))))
         (ecase shape
-          (:lambda-list
+          ((:lambda-list :method)
            (let ((list (find :list rest :key #'node-kind)))
              (if list
                  (let ((before (subseq rest 0 (position list rest)))
                        (after (rest (member list rest))))
                    (walk-datum-all before)
-                   (walk-body after (lambda-list-names list)))
+                   (walk-body after (lambda-list-names
+                                     list (eq shape :method))))
                  (walk-all rest))))
           (:code (walk-all rest))
+          (:class (walk-class rest (form-code-keys form)))
+          (:struct (mapc #'walk-struct-slot rest))
           (:data (walk-datum-all rest)))))))
 
 

@@ -27,11 +27,11 @@
                              (:file "slynk-client")
                              (:file "ide"         :depends-on ("server" "slynk-client"))
                              (:file "location"    :depends-on ("ide"))
+                             (:file "compiler"    :depends-on ("ide" "location"))
                              (:file "stickers"    :depends-on ("ide" "compiler" "inspector"))
                              (:file "debugger"    :depends-on ("ide" "location" "stickers"))
                              (:file "inspector"   :depends-on ("ide"))
                              (:file "language"    :depends-on ("ide" "location"))
-                             (:file "compiler"    :depends-on ("ide" "location"))
                              (:file "indentation" :depends-on ("ide"))
                              (:file "document"    :depends-on ("ide"))))
                (:module "interface"

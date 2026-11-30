@@ -6,7 +6,10 @@
            #:define-forms
            #:form-role
            #:form-kind
-           #:form-shape)
+           #:form-shape
+           #:form-code-keys
+           #:form-lambda-keys
+           #:form-slot-keys)
   (:documentation "What each Lisp form does, for the highlighting.
 
 This is the static arm: a table of names, with no reader and no image,
@@ -28,9 +31,26 @@ without an image.  DEFINE-FORMS adds more."))
 ;;;   :definer    defines something of KIND, :function, :variable, :type
 ;;;               or :package, and SHAPE says what follows the name:
 ;;;                 :lambda-list  a lambda list, then code
+;;;                 :method       as :lambda-list after any qualifiers,
+;;;                               but a required parameter may be a list
+;;;                               of the name and its specializer, as
+;;;                               defmethod
 ;;;                 :code         code
-;;;                 :data         data, as the slots of a class
-;;;   :binder     binds names for its body, and SHAPE says how:
+;;;                 :data         data, as in defpackage
+;;;                 :struct       slot...; each (name default option...),
+;;;                               the default code, as defstruct; an
+;;;                               option of the name that begins with one
+;;;                               of the LAMBDA-KEYS of the form has a
+;;;                               lambda list as its third element, as
+;;;                               :constructor; one that begins with
+;;;                               one of the SLOT-KEYS has slots after
+;;;                               the name, as :include
+;;;                 :class        (supers) (slot...) option..., as defclass;
+;;;                               data, but for the form after a keyword
+;;;                               in the CODE-KEYS of the form, in a slot,
+;;;                               and the arguments of an option that
+;;;                               begins with one, as :initform, :report
+;;;   :binder    binds names for its body, and SHAPE says how:
 ;;;                 :let          ((var init)...) body
 ;;;                 :simple       (var form...) body, as dolist
 ;;;                 :values       (var...) form body, as multiple-value-bind
@@ -45,19 +65,27 @@ without an image.  DEFINE-FORMS adds more."))
 ;;;                 :names        (name...) body, as with-gensyms
 ;;;                 :loop         the clauses of loop
 
-(defstruct (form (:constructor make-form (role kind shape)))
-  "What a form does: its ROLE, the KIND of a definer and its SHAPE."
-  role kind shape)
+(defstruct (form (:constructor make-form (role kind shape
+                                          &optional code-keys lambda-keys
+                                          slot-keys)))
+  "What a form does: its ROLE, the KIND of a definer, its SHAPE, the
+CODE-KEYS of a :class and the LAMBDA-KEYS and SLOT-KEYS of a :struct,
+keywords written in lower case."
+  role kind shape code-keys lambda-keys slot-keys)
 
 (defvar *forms* (make-hash-table :test 'equal)
   "The forms known, by lower case name without a package.")
 
-(defun define-forms (role names &key kind shape)
+(defun define-forms (role names &key kind shape code-keys lambda-keys
+                                   slot-keys)
   "Say that each of NAMES, strings, is a form of ROLE.  A later
 definition of a name replaces an earlier one."
   (dolist (name names)
     (setf (gethash (string-downcase name) *forms*)
-          (make-form role kind shape))))
+          (make-form role kind shape
+                     (mapcar #'string-downcase code-keys)
+                     (mapcar #'string-downcase lambda-keys)
+                     (mapcar #'string-downcase slot-keys)))))
 
 (defun find-form (name)
   "Return what is known of the form NAME, written with any case and with
@@ -76,17 +104,14 @@ any package prefix, or NIL.  Any name beginning with define- defines a
 ;;; The standard
 
 (define-forms :special
-  '(
-    "block" "catch" "eval-when" "flet" "function" "go" "if"
+  '("block" "catch" "eval-when" "flet" "function" "go" "if"
     "labels" "lambda" "let" "let*" "load-time-value" "locally"
     "macrolet" "multiple-value-call" "multiple-value-prog1"
     "progn" "progv" "quote" "return-from" "setq"
-    "symbol-macrolet" "tagbody" "the" "throw" "unwind-protect"
-))
+    "symbol-macrolet" "tagbody" "the" "throw" "unwind-protect"))
 
 (define-forms :special
-  '(
-    "and" "assert" "case" "ccase" "check-type" "cond"
+  '("and" "assert" "case" "ccase" "check-type" "cond"
     "ctypecase" "declaim" "in-package" "declare"
     "destructuring-bind" "do" "do*" "do-all-symbols"
     "do-external-symbols" "do-symbols" "dolist" "dotimes"
@@ -103,8 +128,7 @@ any package prefix, or NIL.  Any name beginning with define- defines a
     "with-compilation-unit" "with-package-iterator"
     "with-hash-table-iterator" "incf" "decf"
     "define-symbol-macro" "ignore" "ignorable" "dynamic-extent"
-    "inline" "notinline" "optimize" "special" "type" "ftype"
-))
+    "inline" "notinline" "optimize" "special" "type" "ftype"))
 
 (define-forms :data '("quote" "declare"))
 
@@ -126,16 +150,20 @@ any package prefix, or NIL.  Any name beginning with define- defines a
 (define-forms :binder '("handler-bind" "restart-bind") :shape :handlers)
 (define-forms :binder '("loop") :shape :loop)
 
-(define-forms :definer '("defun" "defmacro" "defgeneric" "defmethod"
+(define-forms :definer '("defun" "defmacro" "defgeneric"
                          "define-compiler-macro" "define-modify-macro"
                          "defsetf" "define-setf-expander"
                          "define-method-combination")
   :kind :function :shape :lambda-list)
+(define-forms :definer '("defmethod") :kind :function :shape :method)
 (define-forms :definer '("defvar" "defparameter" "defconstant"
                          "define-symbol-macro")
   :kind :variable :shape :code)
-(define-forms :definer '("defclass" "defstruct" "define-condition")
-  :kind :type :shape :data)
+(define-forms :definer '("defclass" "define-condition")
+  :kind :type :shape :class
+  :code-keys '(":initform" ":report" ":default-initargs"))
+(define-forms :definer '("defstruct") :kind :type :shape :struct
+  :lambda-keys '(":constructor") :slot-keys '(":include"))
 (define-forms :definer '("deftype") :kind :type :shape :lambda-list)
 (define-forms :definer '("defpackage") :kind :package :shape :data)
 

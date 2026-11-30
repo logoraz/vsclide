@@ -21,7 +21,7 @@ Emacs Sly experience to VS Code.
 
 ## Features
 
-- **Lisp Omniscient** features a Common Lisp reader, so `:VSCLIDE`
+- **Lisp Omniscient:** features a Common Lisp reader, so `:VSCLIDE`
   intimately knows and understands core Lisp without needing to be
   connected to a Lisp image. This is powered by
   [Eclector](https://github.com/s-expressionists/Eclector).
@@ -48,7 +48,7 @@ Emacs Sly experience to VS Code.
   definitions and their names, parameters and where they are used, calls,
   reader macros (`#+` and `#-`) without code compilation. Full syntax
   highlighting is powered once connected to Slynk.
-- **Key bindings:** a VS Code style set and an SLY and Emacs set
+- **Key bindings:** a VS Code style set and a SLY and Emacs set
 - **Linux & Windows:** the same extension and the same Lisp side on both
 
 ## How it works

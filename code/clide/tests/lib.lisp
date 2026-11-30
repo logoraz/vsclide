@@ -41,7 +41,10 @@
                 #:define-forms
                 #:form-role
                 #:form-kind
-                #:form-shape)
+                #:form-shape
+                #:form-code-keys
+                #:form-lambda-keys
+                #:form-slot-keys)
   (:import-from :clide/lib/slynk-wire
                 #:wire-error
                 #:sym
@@ -504,6 +507,12 @@ flexi-streams defaults to CRLF, as on Windows."
   (is (eq :function (form-kind (find-form "CL:DEFUN"))))
   (is (eq :recursive (form-shape (find-form "labels"))))
   (is (eq :type (form-kind (find-form "asdf:defsystem"))))
+  (is (eq :class (form-shape (find-form "define-condition"))))
+  (is (equal '(":initform" ":report" ":default-initargs")
+             (form-code-keys (find-form "defclass"))))
+  (is (equal '(":constructor")
+             (form-lambda-keys (find-form "defstruct"))))
+  (is (equal '(":include") (form-slot-keys (find-form "defstruct"))))
   (is (eq :definer (form-role (find-form "define-anything"))))
   (is (null (find-form "frobnicate"))))
 
@@ -542,6 +551,60 @@ flexi-streams defaults to CRLF, as on Windows."
                ("special" . "=") ("special" . "collect")
                ("localVariable" . "a"))
              (typed "(loop for (a . b) = l collect a)"))))
+
+(test tokens-class-code
+  "The code of a class is told apart from its data."
+  (is (equal '(("definerType" . "define-condition") ("typeName" . "e")
+               ("typeName" . "error") ("keywordSymbol" . ":initarg")
+               ("keywordSymbol" . ":code")
+               ("keywordSymbol" . ":initform") ("functionCall" . "d")
+               ("keywordSymbol" . ":type")
+               ("keywordSymbol" . ":report") ("special" . "lambda")
+               ("parameter" . "c") ("functionCall" . "f")
+               ("parameter" . "c") ("keywordSymbol" . ":documentation")
+               ("string" . "\"x\""))
+             (typed (format nil "(define-condition e (error)~%~
+                                   ((code :initarg :code :initform (d))~%~
+                                    (data :type (or a b)))~%~
+                                   (:report (lambda (c) (f c)))~%~
+                                   (:documentation \"x\"))"))))
+  (is (equal '(("definerType" . "defclass") ("typeName" . "c")
+               ("typeName" . "a") ("typeName" . "b")
+               ("keywordSymbol" . ":initform") ("functionCall" . "f")
+               ("number" . "1") ("keywordSymbol" . ":default-initargs")
+               ("keywordSymbol" . ":k") ("functionCall" . "g")
+               ("keywordSymbol" . ":j") ("number" . "2"))
+             (typed (format nil "(defclass c (a b) ((x :initform (f 1)))~%~
+                                   (:default-initargs :k (g) :j 2))"))))
+  (is (equal '(("definerType" . "defstruct") ("typeName" . "s")
+               ("keywordSymbol" . ":constructor") ("parameter" . "a")
+               ("lambdaKeyword" . "&optional") ("parameter" . "z")
+               ("functionCall" . "h") ("string" . "\"d\"")
+               ("functionCall" . "f") ("keywordSymbol" . ":type")
+               ("functionCall" . "g"))
+             (typed "(defstruct (s (:constructor mk (a &optional (z (h)))))
+                       \"d\" a (b (f) :type integer) (c (g)))")))
+  (is (equal '(("definerType" . "defstruct") ("typeName" . "s")
+               ("keywordSymbol" . ":include") ("typeName" . "p")
+               ("functionCall" . "f"))
+             (typed "(defstruct (s (:include p (x (f))))))"))))
+
+(test tokens-method-specializers
+  "A specializer of a method is a type, and what it takes is code."
+  (is (equal '(("definer" . "defmethod") ("functionName" . "m")
+               ("keywordSymbol" . ":around") ("parameter" . "x")
+               ("typeName" . "foo") ("parameter" . "y")
+               ("typeName" . "eql") ("number" . "1")
+               ("parameter" . "w") ("constantLanguage" . "t")
+               ("lambdaKeyword" . "&optional") ("parameter" . "z")
+               ("number" . "2") ("parameter" . "z-p")
+               ("functionCall" . "f") ("parameter" . "x"))
+             (typed "(defmethod m :around ((x foo) (y (eql 1)) (w t)
+                                     &optional (z 2 z-p))
+                       (f x))")))
+  (is (equal '(("definer" . "defun") ("functionName" . "m")
+               ("parameter" . "x") ("parameter" . "foo"))
+             (typed "(defun m ((x foo)))"))))
 
 (test tokens-other-binders
   "do, handler-case, with-slots and with-gensyms bind for their bodies."
