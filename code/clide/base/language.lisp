@@ -40,6 +40,10 @@ arglists, documentation and definitions, for the ide methods."))
 ;;;       slynk's flex matching: "mvb" completes multiple-value-bind.
 ;;;       kind is slynk's classification, such as "fn" or "macro".
 ;;;   ide/arglist {name, package?}            {arglist}, a string or null
+;;;   ide/types {names, package?}             {types}, an array of booleans
+;;;       Whether the image knows each of NAMES, written as in the text,
+;;;       as a type: a class, a structure or a deftype.  The reader
+;;;       cannot say it of a type the standard does not define.
 ;;;   ide/documentation {name, package?}      {text}, a string or null
 ;;;   ide/definitions {name, package?}
 ;;;       {definitions: [{name, location}]}   location as in location.lisp
@@ -114,6 +118,46 @@ that the pattern matched."
                      (list (sym "slynk:operator-arglist")
                            name
                            (optional-string params "package")))))))
+
+(defparameter *type-probe*
+  "(let ((names '~s) (flags '()))
+     (dolist (name names)
+       (push (if (ignore-errors
+                  (multiple-value-bind (symbol status)
+                      (slynk::parse-symbol name)
+                    (and symbol status (not (keywordp symbol))
+                         (or (find-class symbol nil)
+                             (progn (typep nil symbol) t)))))
+                 #\\1
+                 #\\0)
+             flags))
+     (coerce (nreverse flags) 'string))"
+  "The code the image runs to say which of the names are types, as a
+string of 1 and 0, one for each name; ~s is the list of names.")
+
+(defun type-names (params)
+  "Return the strings of the names array of PARAMS.  Raise
++INVALID-PARAMS+ when it is not an array of strings."
+  (let ((names (and (hash-table-p params) (gethash "names" params))))
+    (unless (and (vectorp names) (not (stringp names))
+                 (every #'stringp names))
+      (raise +invalid-params+ "names must be an array of strings."))
+    (coerce names 'list)))
+
+(defun types (ide params)
+  "Handle ide/types: return whether the image knows each name as a type."
+  (let* ((names (type-names params))
+         (flags (if names
+                    (let ((*print-readably* nil))
+                      (second
+                       (ask ide params
+                            (list (sym "slynk:eval-and-grab-output")
+                                  (format nil *type-probe* names)))))
+                    "\"\"")))
+    (make-object
+     "types" (json-array
+              (loop :for char :across (string-trim "\"" flags)
+                    :collect (char= char #\1))))))
 
 (defun documentation-body (text)
   "Return TEXT, what slynk's documentation-symbol returns, without its
@@ -226,6 +270,7 @@ REGISTER-IDE-METHODS."
   (loop :for (name function)
           :in `(("ide/complete" ,#'complete)
                 ("ide/arglist" ,#'arglist)
+                ("ide/types" ,#'types)
                 ("ide/documentation" ,#'documentation-text)
                 ("ide/definitions" ,#'definitions)
                 ("ide/xref" ,#'references))

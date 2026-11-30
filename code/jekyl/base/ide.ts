@@ -574,6 +574,21 @@ export class Connection {
     return reply.arglist ?? undefined;
   }
 
+  /**
+   * Return whether the image knows each of NAMES, written in
+   * PACKAGENAME, as a type.
+   */
+  async types(names: string[], packageName?: string): Promise<boolean[]> {
+    const reply = await this.request<{ types?: unknown }>("ide/types", {
+      names,
+      package: packageName,
+    });
+    return names.map((_, index) => {
+      const flags = Array.isArray(reply.types) ? reply.types : [];
+      return flags[index] === true;
+    });
+  }
+
   /** Return the documentation of NAME, or undefined when it has none. */
   async documentation(
     name: string,
@@ -1072,6 +1087,17 @@ export class Ide {
     return (active ? active.arglist(...args) : undefined) as Awaited<
       ReturnType<Connection["arglist"]>
     >;
+  }
+
+  /**
+   * Run types on the active connection; with none, nothing is done and
+   * no Lisp is started, and no name is a type.
+   */
+  async types(
+    ...args: Parameters<Connection["types"]>
+  ): ReturnType<Connection["types"]> {
+    const active = this.active;
+    return active ? active.types(...args) : args[0].map(() => false);
   }
 
   /**

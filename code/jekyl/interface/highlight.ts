@@ -2,9 +2,15 @@ import * as vscode from "vscode";
 import { Ide } from "../base/ide";
 import { Session } from "../base/session";
 import { Features } from "../lib/features";
+import { packageAt, scanForms } from "../lib/forms";
 import { Span, byLine, scan } from "../lib/highlight";
 import { IndentRules } from "../lib/indent-rules";
-import { ReaderToken, TOKEN_TYPES, layered } from "../lib/tokens";
+import {
+  ReaderToken,
+  TOKEN_TYPES,
+  TYPE_CANDIDATE,
+  layered,
+} from "../lib/tokens";
 
 /** Milliseconds to wait for more rules before coloring again. */
 const SETTLE = 150;
@@ -109,6 +115,53 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     ];
   }
 
+  /**
+   * The names the image has said are types, as connection, package and
+   * lower case name. A name it said is none is asked again, as loading
+   * code can make it one.
+   */
+  private readonly known = new Set<string>();
+
+  /** The key of NAME in PACKAGENAME for the active connection. */
+  private typeKey(name: string, packageName: string | undefined): string {
+    const id = this.ide.active?.id;
+    return [id, packageName ?? "", name.toLowerCase()].join("\0");
+  }
+
+  /**
+   * Ask the image which of the type candidates of TOKENS it knows as
+   * types, those not yet known, together by package; with no image
+   * none is. A failed answer leaves the names undrawn.
+   */
+  private async resolveTypes(
+    text: string,
+    tokens: ReaderToken[],
+  ): Promise<void> {
+    if (!this.ide.active) return;
+    const scan = scanForms(text);
+    const asked = new Map<string | undefined, Set<string>>();
+    for (const { start, end, type } of tokens) {
+      if (type !== TYPE_CANDIDATE) continue;
+      const packageName = packageAt(text, start, scan);
+      const name = text.slice(start, end);
+      if (this.known.has(this.typeKey(name, packageName))) continue;
+      const names = asked.get(packageName) ?? new Set<string>();
+      names.add(name);
+      asked.set(packageName, names);
+    }
+    for (const [packageName, names] of asked) {
+      const list = [...names];
+      try {
+        const flags = await this.ide.types(list, packageName);
+        list.forEach((name, index) => {
+          if (flags[index]) this.known.add(this.typeKey(name, packageName));
+        });
+      } catch {
+        // The image is busy or gone; the names stay undrawn.
+      }
+    }
+  }
+
   /** The features each connection's image reported, by connection id. */
   private readonly images = new Map<number, string[]>();
 
@@ -126,6 +179,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
 
   /** Ask for the open files to be colored again, soon. */
   private refresh(): void {
+    this.known.clear();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.changed.fire(), SETTLE);
   }
@@ -206,7 +260,11 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     const tokens = reader ? await this.readerTokens(document) : undefined;
     let spans: Span[];
     if (tokens) {
+      await this.resolveTypes(text, tokens);
+      const scan = scanForms(text);
       spans = layered(text, tokens, {
+        isType: (name, start) =>
+          this.known.has(this.typeKey(name, packageAt(text, start, scan))),
         isMacro: (name) => macros && this.rules.hasLive(name),
         // What #+ and #- remove is only known once an image has said.
         suppressed: suppressed && this.features.known,

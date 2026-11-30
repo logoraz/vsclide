@@ -985,8 +985,8 @@
         "description": "The head of a call."
       },
       {
-        "id": "standardType",
-        "description": "A type the standard defines."
+        "id": "typeReference",
+        "description": "A reference to a type."
       }
     ],
     "semanticTokenScopes": [
@@ -1095,7 +1095,7 @@
           "functionCall": [
             "entity.name.function.call.commonlisp"
           ],
-          "standardType": [
+          "typeReference": [
             "support.class.commonlisp"
           ]
         }

@@ -555,7 +555,7 @@ flexi-streams defaults to CRLF, as on Windows."
 (test tokens-class-code
   "The code of a class is told apart from its data."
   (is (equal '(("definerType" . "define-condition") ("typeName" . "e")
-               ("standardType" . "error") ("keywordSymbol" . ":initarg")
+               ("typeReference" . "error") ("keywordSymbol" . ":initarg")
                ("keywordSymbol" . ":code")
                ("keywordSymbol" . ":initform") ("functionCall" . "d")
                ("keywordSymbol" . ":type")
@@ -569,6 +569,7 @@ flexi-streams defaults to CRLF, as on Windows."
                                    (:report (lambda (c) (f c)))~%~
                                    (:documentation \"x\"))"))))
   (is (equal '(("definerType" . "defclass") ("typeName" . "c")
+               ("typeCandidate" . "a") ("typeCandidate" . "b")
                ("keywordSymbol" . ":initform") ("functionCall" . "f")
                ("number" . "1") ("keywordSymbol" . ":default-initargs")
                ("keywordSymbol" . ":k") ("functionCall" . "g")
@@ -584,7 +585,7 @@ flexi-streams defaults to CRLF, as on Windows."
              (typed "(defstruct (s (:constructor mk (a &optional (z (h)))))
                        \"d\" a (b (f) :type integer) (c (g)))")))
   (is (equal '(("definerType" . "defstruct") ("typeName" . "s")
-               ("keywordSymbol" . ":include")
+               ("keywordSymbol" . ":include") ("typeCandidate" . "p")
                ("functionCall" . "f"))
              (typed "(defstruct (s (:include p (x (f))))))"))))
 
@@ -592,8 +593,8 @@ flexi-streams defaults to CRLF, as on Windows."
   "A specializer of a method is a type, and what it takes is code."
   (is (equal '(("definer" . "defmethod") ("functionName" . "m")
                ("keywordSymbol" . ":around") ("parameter" . "x")
-               ("parameter" . "y")
-               ("standardType" . "eql") ("number" . "1")
+               ("typeCandidate" . "foo") ("parameter" . "y")
+               ("typeReference" . "eql") ("number" . "1")
                ("parameter" . "w") ("constantLanguage" . "t")
                ("lambdaKeyword" . "&optional") ("parameter" . "z")
                ("number" . "2") ("parameter" . "z-p")
@@ -606,16 +607,17 @@ flexi-streams defaults to CRLF, as on Windows."
              (typed "(defun m ((x foo)))"))))
 
 (test tokens-type-references
-  "A type is the standard's, the text's own, or not known."
+  "The standard's types are references; the reader cannot know others."
   (is (equal '(("definerType" . "defclass") ("typeName" . "a")
                ("definerType" . "defclass") ("typeName" . "c")
-               ("typeName" . "a") ("standardType" . "hash-table"))
+               ("typeCandidate" . "a") ("typeReference" . "hash-table")
+               ("typeCandidate" . "zz"))
              (typed "(defclass a () ()) (defclass c (a hash-table zz) ())")))
   (is (equal '(("definerType" . "defstruct") ("typeName" . "s")
                ("definer" . "defmethod") ("functionName" . "m")
-               ("parameter" . "x") ("typeName" . "s")
-               ("parameter" . "y") ("standardType" . "integer")
-               ("parameter" . "z") ("standardType" . "member")
+               ("parameter" . "x") ("typeCandidate" . "s")
+               ("parameter" . "y") ("typeReference" . "integer")
+               ("parameter" . "z") ("typeReference" . "member")
                ("number" . "1") ("parameter" . "x"))
              (typed "(defstruct s a)
                      (defmethod m ((x s) (y integer) (z (member 1))) x)"))))

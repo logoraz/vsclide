@@ -56,8 +56,6 @@ and token type.")
 (defvar *local-functions* '()
   "The names of the local functions in scope, lower case.")
 
-(defvar *types* '()
-  "The names of the types the text has defined so far, lower case.")
 
 (defun emit (start end type)
   "Record the stretch START to END as TYPE, when it is not empty."
@@ -303,17 +301,14 @@ say it is."
   (cons (bind node type) type))
 
 (defun walk-type-name (node)
-  "Record the symbol NODE, which names a type, as what it is: a constant
-by its spelling, as t; a type the standard defines; a type the text
-defined above, as its definition is; or nothing, when it is not known."
-  (let* ((name (bare-name node))
-         (type (cond ((static-type name))
-                     ((standard-type-p name) "standardType")
-                     ((member name *types* :test #'string=)
-                      "typeName"))))
-    (if type
-        (emit-symbol node type)
-        (walk-datum node))))
+  "Record the symbol NODE, which refers to a type.  A constant by its
+spelling, as t, is that; a type the standard defines is a type
+reference.  Any other is a type candidate, which the reader cannot know
+and the running Lisp may say is a type."
+  (let ((name (bare-name node)))
+    (emit-symbol node (cond ((static-type name))
+                            ((standard-type-p name) "typeReference")
+                            (t "typeCandidate")))))
 
 (defun walk-type-names (node)
   "Walk NODE, a type name or a list of them."
@@ -675,12 +670,6 @@ and the slots that follow it in an option of SLOT-KEYS."
                  (t (walk-datum-all items)))))
         (t (walk-datum node))))
 
-(defun note-type (node kind)
-  "Remember the name NODE, when KIND says it defines a type, so that
-the text below can refer to it."
-  (when (eq kind :type)
-    (pushnew (bare-name node) *types* :test #'string=)))
-
 (defun walk-definition (head parts form)
   "Walk a definition form: HEAD, the node of defun or the like, PARTS,
 the nodes after it, and FORM, what the table says of it."
@@ -699,8 +688,7 @@ the nodes after it, and FORM, what the table says of it."
           (rest (rest parts)))
       (when name
         (cond ((symbol-node-p name)
-               (emit-symbol name name-type)
-               (note-type name kind))
+               (emit-symbol name name-type))
               ((list-node-p name)
                (walk-skipped-children name)
                (let ((inside (code-children name)))
@@ -708,7 +696,6 @@ the nodes after it, and FORM, what the table says of it."
                         (emit-node name name-type))
                        ((and inside (symbol-node-p (first inside)))
                         (emit-symbol (first inside) name-type)
-                        (note-type (first inside) kind)
                         (if (eq shape :struct)
                             (dolist (option (rest inside))
                               (walk-struct-option
@@ -798,7 +785,6 @@ offsets counted in UTF-16 code units.  FEATURES decide #+ and #-."
         (*quoted* nil)
         (*locals* '())
         (*local-functions* '())
-        (*types* '())
         (units (utf16-offsets text)))
     (walk-all (scan text :features features))
     (let ((end 0)

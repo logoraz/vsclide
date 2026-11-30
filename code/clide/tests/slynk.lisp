@@ -998,6 +998,29 @@ with PAIRS added."
                                         (make-object "name"
                                                      "locutus-unknown"))))))))
 
+(defun types-ide (session names &optional package)
+  "Send ide/types for NAMES and return the booleans."
+  (let ((params (make-object "names" (coerce names 'vector))))
+    (when package
+      (setf (gethash "package" params) package))
+    (coerce (gethash "types" (result (rpc session "ide/types" params)))
+            'list)))
+
+(test types-of-names
+  "A class, a structure and a deftype are types; other names are not."
+  (with-ide (session slynk-port)
+    (connect-ide session slynk-port)
+    (eval-ide session "(defclass locutus-class () ())")
+    (eval-ide session "(defstruct locutus-struct a)")
+    (eval-ide session "(deftype locutus-type () 'integer)")
+    (is (equal '(t t t nil nil t nil)
+               (types-ide session
+                          '("locutus-class" "locutus-struct"
+                            "locutus-type" "locutus-unknown" "car"
+                            "cl:hash-table" "")
+                          "COMMON-LISP-USER")))
+    (is (null (types-ide session '())))))
+
 (test documentation-of-a-function
   "The docstring comes back without slynk's heading."
   (with-ide (session slynk-port)

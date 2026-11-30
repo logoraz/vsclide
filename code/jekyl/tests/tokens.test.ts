@@ -12,10 +12,14 @@ test("parseTokens keeps well-formed tokens of known types", () => {
       { start: 0, end: 3, type: "comment" },
       { start: 4, end: 4, type: "comment" },
       { start: 5, end: 8, type: "nonsense" },
+      { start: 9, end: 12, type: "typeCandidate" },
       { start: "x", end: 8, type: "string" },
     ],
   });
-  assert.deepEqual(tokens, [{ start: 0, end: 3, type: "comment" }]);
+  assert.deepEqual(tokens, [
+    { start: 0, end: 3, type: "comment" },
+    { start: 9, end: 12, type: "typeCandidate" },
+  ]);
   assert.deepEqual(parseTokens(null), []);
   assert.deepEqual(parseTokens({}), []);
 });
@@ -33,6 +37,21 @@ test("layered makes a loaded macro of a function call", () => {
     suppressed: true,
   });
   assert.equal(plain[0].kind, "functionCall");
+});
+
+test("layered draws a type candidate only as the Lisp knows it", () => {
+  const text = "(defclass c (a b) ())";
+  const tokens = [
+    { start: 13, end: 14, type: "typeCandidate" },
+    { start: 15, end: 16, type: "typeCandidate" },
+  ];
+  const layers = { isMacro: () => false, suppressed: true };
+  assert.deepEqual(layered(text, tokens, layers), []);
+  const spans = layered(text, tokens, {
+    ...layers,
+    isType: (name) => name === "a",
+  });
+  assert.deepEqual(spans, [{ start: 13, end: 14, kind: "typeReference" }]);
 });
 
 test("layered leaves out suppressed forms when told", () => {

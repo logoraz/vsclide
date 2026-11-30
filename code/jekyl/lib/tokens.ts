@@ -47,11 +47,18 @@ export const TOKEN_SCOPES: Record<string, string> = {
   localVariable: "variable.other.local.commonlisp",
   localFunction: "entity.name.function.local.commonlisp",
   functionCall: "entity.name.function.call.commonlisp",
-  standardType: "support.class.commonlisp"
+  typeReference: "support.class.commonlisp"
 };
 
 /** The types, in the order of the legend. */
 export const TOKEN_TYPES: readonly string[] = Object.keys(TOKEN_SCOPES);
+
+/**
+ * What the reader calls a name in a type position that the standard does
+ * not define: a type only the running Lisp can say, so it is drawn when
+ * the Lisp does, and never named in the legend.
+ */
+export const TYPE_CANDIDATE = "typeCandidate";
 
 /** One token of the reader: START to END of the text, of TYPE. */
 export interface ReaderToken {
@@ -71,7 +78,7 @@ export function parseTokens(value: unknown): ReaderToken[] {
       typeof start === "number" &&
       typeof end === "number" &&
       typeof type === "string" &&
-      TOKEN_TYPES.includes(type) &&
+      (TOKEN_TYPES.includes(type) || type === TYPE_CANDIDATE) &&
       end > start
     ) {
       result.push({ start, end, type });
@@ -86,11 +93,17 @@ export interface Layers {
   isMacro: (name: string) => boolean;
   /** Whether to draw forms that #+ and #- remove as suppressed. */
   suppressed: boolean;
+  /**
+   * Whether the Lisp knows NAME, written at offset START, as a type;
+   * without it no candidate is one.
+   */
+  isType?: (name: string, start: number) => boolean;
 }
 
 /**
  * Return TOKENS of TEXT as spans, with the Lisp's word over the reader's:
- * a call to a macro the Lisp has loaded is a macro, not a function call.
+ * a call to a macro the Lisp has loaded is a macro, not a function call,
+ * and a type candidate the Lisp knows is a type reference.
  */
 export function layered(
   text: string,
@@ -100,6 +113,12 @@ export function layered(
   const spans: Span[] = [];
   for (const { start, end, type } of tokens) {
     if (type === "suppressed" && !layers.suppressed) continue;
+    if (type === TYPE_CANDIDATE) {
+      if (layers.isType?.(text.slice(start, end), start)) {
+        spans.push({ start, end, kind: "typeReference" });
+      }
+      continue;
+    }
     const macro =
       type === "functionCall" && layers.isMacro(text.slice(start, end));
     spans.push({ start, end, kind: macro ? "macro" : type });
