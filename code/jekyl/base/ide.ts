@@ -112,7 +112,8 @@ export type ConnectionEvent =
  */
 export type IdeEvent =
   | (ConnectionEvent & { connectionId: number })
-  | { type: "active"; connectionId: number | undefined };
+  | { type: "active"; connectionId: number | undefined }
+  | { type: "loaded"; connectionId: number };
 
 type Params = Record<string, unknown>;
 
@@ -960,7 +961,25 @@ export class Ide {
   async evaluate(
     ...args: Parameters<Connection["evaluate"]>
   ): ReturnType<Connection["evaluate"]> {
-    return (await this.connect()).evaluate(...args);
+    return this.loading(await this.connect(), (connection) =>
+      connection.evaluate(...args),
+    );
+  }
+
+  /**
+   * Run WORK on CONNECTION, which may define things in its image, and
+   * report that the image has loaded something when it is done, even
+   * when it failed part way.
+   */
+  private async loading<T>(
+    connection: Connection,
+    work: (connection: Connection) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work(connection);
+    } finally {
+      this.emit({ type: "loaded", connectionId: connection.id });
+    }
   }
 
   /**
@@ -990,7 +1009,9 @@ export class Ide {
   async compile(
     ...args: Parameters<Connection["compile"]>
   ): ReturnType<Connection["compile"]> {
-    return (await this.connect()).compile(...args);
+    return this.loading(await this.connect(), (connection) =>
+      connection.compile(...args),
+    );
   }
 
   /**
@@ -1000,7 +1021,9 @@ export class Ide {
   async compileFile(
     ...args: Parameters<Connection["compileFile"]>
   ): ReturnType<Connection["compileFile"]> {
-    return (await this.connect()).compileFile(...args);
+    return this.loading(await this.connect(), (connection) =>
+      connection.compileFile(...args),
+    );
   }
 
   /**
@@ -1010,7 +1033,9 @@ export class Ide {
   async compileStickered(
     ...args: Parameters<Connection["compileStickered"]>
   ): ReturnType<Connection["compileStickered"]> {
-    return (await this.connect()).compileStickered(...args);
+    return this.loading(await this.connect(), (connection) =>
+      connection.compileStickered(...args),
+    );
   }
 
   /**
