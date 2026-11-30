@@ -95,8 +95,13 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
             this.images.set(event.connectionId, event.features);
           } else if (event.type === "disconnected") {
             this.images.delete(event.connectionId);
-          } else if (event.type === "loaded") {
-            // Code loaded may define types the open files name.
+          } else if (
+            event.type === "loaded" ||
+            event.type === "replValues" ||
+            event.type === "replAborted"
+          ) {
+            // Code loaded may define types the open files name, whether
+            // from the editor or typed at a REPL.
             this.refresh();
           }
           if (
