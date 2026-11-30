@@ -350,7 +350,7 @@
         "vsclide.highlighting.loadedMacros": {
           "type": "boolean",
           "default": true,
-          "description": "Colour calls to macros loaded in the Lisp image like the standard macros."
+          "description": "Color calls to macros loaded in the Lisp image like the standard macros."
         },
         "vsclide.highlighting.suppressedForms": {
           "type": "boolean",
@@ -360,7 +360,7 @@
         "vsclide.highlighting.reader": {
           "type": "boolean",
           "default": true,
-          "description": "Colour Common Lisp with clide's reader while it runs: definitions, parameters and their uses, calls, comments and strings. The grammar alone colours when off."
+          "description": "Color Common Lisp with clide's reader while it runs: definitions, parameters and their uses, calls, comments and strings. The grammar alone colors when off."
         }
       }
     },
@@ -746,6 +746,12 @@
             }
           },
           {
+            "scope": "support.class.commonlisp",
+            "settings": {
+              "foreground": "#4ec9b0"
+            }
+          },
+          {
             "scope": "entity.name.variable.commonlisp",
             "settings": {
               "foreground": "#80a8c8"
@@ -977,6 +983,10 @@
       {
         "id": "functionCall",
         "description": "The head of a call."
+      },
+      {
+        "id": "standardType",
+        "description": "A type the standard defines."
       }
     ],
     "semanticTokenScopes": [
@@ -1084,6 +1094,9 @@
           ],
           "functionCall": [
             "entity.name.function.call.commonlisp"
+          ],
+          "standardType": [
+            "support.class.commonlisp"
           ]
         }
       }

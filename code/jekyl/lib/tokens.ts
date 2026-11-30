@@ -1,12 +1,12 @@
 /*
- * Colour tokens from clide's reader, and how they reach the editor.
+ * Color tokens from clide's reader, and how they reach the editor.
  *
  * clide's document/tokens says what each part of a text is, by a type
  * name. Each type is a semantic token type of this extension, and
- * package.json maps it to the scope of the TextMate grammar that colours
- * the same thing, so the colours a user has set for the grammar follow.
+ * package.json maps it to the scope of the TextMate grammar that colors
+ * the same thing, so the colors a user has set for the grammar follow.
  * Types the grammar does not have, as parameters and calls, get scopes
- * the theme can colour on its own.
+ * the theme can color on its own.
  */
 
 import type { Span } from "./highlight";
@@ -46,7 +46,8 @@ export const TOKEN_SCOPES: Record<string, string> = {
   parameter: "variable.parameter.commonlisp",
   localVariable: "variable.other.local.commonlisp",
   localFunction: "entity.name.function.local.commonlisp",
-  functionCall: "entity.name.function.call.commonlisp"
+  functionCall: "entity.name.function.call.commonlisp",
+  standardType: "support.class.commonlisp"
 };
 
 /** The types, in the order of the legend. */

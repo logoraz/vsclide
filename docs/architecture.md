@@ -80,7 +80,7 @@ Three sources of knowledge about the code, in order of precedence:
 Rules:
 
 - Slynk beats eclector beats the static fallback
-- clide starts when the extension activates, so reader colours and
+- clide starts when the extension activates, so reader colors and
   document completion are there from the start
 - Knowledge of forms is data: `lib/forms.lisp` maps a form's name to
   its role and shape; the walker knows no names, so supporting a

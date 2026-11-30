@@ -1,5 +1,5 @@
 /*
- * What to colour in Common Lisp text beyond the grammar.
+ * What to color in Common Lisp text beyond the grammar.
  *
  * A scan finds two kinds of span. A macro span is the operator of a
  * call to a macro the running Lisp has loaded, which the grammar cannot
@@ -12,7 +12,7 @@ import { Features } from "./features";
 import { blockEnd, isDelimiter, stringEnd, tokenEnd } from "./indent-text";
 import { ruleName } from "./indent-rules";
 
-/** A stretch of text to colour. */
+/** A stretch of text to color. */
 export interface Span {
   start: number;
   end: number;
@@ -27,7 +27,7 @@ export interface LineSpan {
   kind: Span["kind"];
 }
 
-/** Return whether NAME, as written, is a macro to colour. */
+/** Return whether NAME, as written, is a macro to color. */
 export type IsMacro = (name: string) => boolean;
 
 /** Reads a text once, collecting spans. */
@@ -67,7 +67,7 @@ class Scanner {
   /**
    * Read the form at I, which is not blank, and return where it ends.
    * QUOTED is true inside data, where operators are not calls; LIVE is
-   * false inside a form that is suppressed, which is coloured whole.
+   * false inside a form that is suppressed, which is colored whole.
    */
   form(i: number, quoted: boolean, live: boolean): number {
     const { text, n } = this;

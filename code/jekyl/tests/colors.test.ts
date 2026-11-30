@@ -64,6 +64,12 @@ test("every color rule names a scope the grammar emits", () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const defaults = manifest.contributes.configurationDefaults;
   const rules = defaults["editor.tokenColorCustomizations"].textMateRules;
+  // The scopes only the reader emits, as semantic tokens, count too.
+  for (const scopes of Object.values(
+    manifest.contributes.semanticTokenScopes[0].scopes,
+  ) as string[][]) {
+    scopes.forEach((scope) => names.add(scope));
+  }
   for (const rule of rules) {
     assert.ok(names.has(rule.scope), `${rule.scope} is not in the grammar`);
   }

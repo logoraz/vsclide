@@ -6,18 +6,18 @@ import { Span, byLine, scan } from "../lib/highlight";
 import { IndentRules } from "../lib/indent-rules";
 import { ReaderToken, TOKEN_TYPES, layered } from "../lib/tokens";
 
-/** Milliseconds to wait for more rules before colouring again. */
+/** Milliseconds to wait for more rules before coloring again. */
 const SETTLE = 150;
 
 /**
- * Colours what the grammar cannot know, with semantic tokens. While
+ * Colors what the grammar cannot know, with semantic tokens. While
  * clide runs its reader says what each part of a file is (definitions,
  * parameters and where they are used, calls, comments, strings) and the
- * running Lisp adds to that: calls to macros it has loaded are coloured
+ * running Lisp adds to that: calls to macros it has loaded are colored
  * as macros, and forms that `#+` and `#-` remove for this image as
  * comments. Without clide the scan of lib/highlight.ts gives the macros
  * and the suppressed forms alone, and the grammar the rest. All follow
- * the image: loading a macro, or a change of *features*, recolours the
+ * the image: loading a macro, or a change of *features*, recolors the
  * open files.
  */
 export class Highlighting implements vscode.DocumentSemanticTokensProvider {
@@ -37,9 +37,9 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
   readonly onDidChangeSemanticTokens = this.changed.event;
 
   /**
-   * Bracket pair colouring paints over a token's colour, so the
+   * Bracket pair coloring paints over a token's color, so the
    * suppressed forms are also dimmed by a decoration, which wins. The
-   * colour is that of comments in the defaults.
+   * color is that of comments in the defaults.
    */
   private readonly dim = vscode.window.createTextEditorDecorationType({
     textDecoration: "none; color: #707070 !important;",
@@ -47,7 +47,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
 
   /**
    * The suppressed spans of each open file, from the very tokens that
-   * colour it, so the dimming and the colour never disagree.
+   * color it, so the dimming and the color never disagree.
    */
   private readonly dimmed = new Map<
     string,
@@ -56,7 +56,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
 
   /**
    * RULES are those the Lisp has reported; see Indentation. SESSION is
-   * clide's, whose start the open files are coloured again for.
+   * clide's, whose start the open files are colored again for.
    */
   constructor(
     private readonly ide: Ide,
@@ -75,7 +75,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
         this.dimmed.delete(document.uri.toString());
       }),
       new vscode.Disposable(() => clearTimeout(this.timer)),
-      // Files open before clide is up were coloured without its reader.
+      // Files open before clide is up were colored without its reader.
       new vscode.Disposable(
         this.session.onState((state) => {
           if (state === "ready") this.refresh();
@@ -114,7 +114,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
 
   /**
    * Take the features of the active connection, as the editor follows
-   * that image, and colour the open files again.
+   * that image, and color the open files again.
    */
   private follow(): void {
     const id = this.ide.active?.id;
@@ -124,7 +124,7 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     this.refresh();
   }
 
-  /** Ask for the open files to be coloured again, soon. */
+  /** Ask for the open files to be colored again, soon. */
   private refresh(): void {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.changed.fire(), SETTLE);

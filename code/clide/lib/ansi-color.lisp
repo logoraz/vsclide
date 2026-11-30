@@ -45,7 +45,7 @@
     (:magenta . ,(concat *esc* "[35m"))
     (:cyan    . ,(concat *esc* "[36m"))
     (:silver  . ,(concat *esc* "[37m"))
-    (:grey    . ,(concat *esc* "[90m"))
+    (:gray    . ,(concat *esc* "[90m"))
     (:arrow   . " → "))
   "Direct keyword → ANSI escape code")
 

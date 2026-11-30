@@ -107,7 +107,7 @@ test("spans are split at line ends", () => {
   ]);
 });
 
-test("carriage returns are not coloured", () => {
+test("carriage returns are not colored", () => {
   const text = "#+nil (a\r\n b)";
   const pieces = byLine(text, scan(text, () => false, new Features()));
   assert.deepEqual(

@@ -43,7 +43,7 @@ with no image to ask."))
 ;;;       #+ and #-; without it the features of clide's own Lisp do.
 ;;;   document/tokens {text, features?}
 ;;;       {tokens: [{start, end, type}]}
-;;;       What each part of TEXT is, for colouring: offsets in UTF-16
+;;;       What each part of TEXT is, for coloring: offsets in UTF-16
 ;;;       code units as the editor counts them, in order, apart; type is
 ;;;       the name of a semantic token such as "comment", "definer",
 ;;;       "parameter" or "functionCall".  See lib/tokens.lisp.
@@ -187,7 +187,7 @@ none."
         :default)))
 
 (defun tokens-of (params)
-  "Handle document/tokens: return the colour tokens of the text in
+  "Handle document/tokens: return the color tokens of the text in
 PARAMS."
   (let* ((text (required-string params "text"))
          (features (feature-list params))

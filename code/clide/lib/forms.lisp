@@ -16,7 +16,7 @@ This is the static arm: a table of names, with no reader and no image,
 and the one place to say that a macro defines, binds or controls.  The
 reader (tokens.lisp) walks the text and asks this table what a head
 means; it knows nothing of particular names.  What the standard names
-is first, then what common libraries add, so that their forms colour
+is first, then what common libraries add, so that their forms color
 without an image.  DEFINE-FORMS adds more."))
 
 (in-package :clide/lib/forms)
@@ -26,8 +26,8 @@ without an image.  DEFINE-FORMS adds more."))
 ;;;
 ;;; A form has a ROLE:
 ;;;
-;;;   :special    colours its head, and its body is code
-;;;   :data       colours its head, and its body is data (quote, declare)
+;;;   :special    colors its head, and its body is code
+;;;   :data       colors its head, and its body is data (quote, declare)
 ;;;   :definer    defines something of KIND, :function, :variable, :type
 ;;;               or :package, and SHAPE says what follows the name:
 ;;;                 :lambda-list  a lambda list, then code

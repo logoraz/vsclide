@@ -77,7 +77,7 @@ test("special operators and macros", async () => {
   await expectScope("(loop for i below 3)", "loop", "keyword.control");
 });
 
-test("defsystem, an ASDF macro, is coloured as one", async () => {
+test("defsystem, an ASDF macro, is colored as one", async () => {
   await expectScope('(defsystem "locutus")', "defsystem", "keyword.control");
   await expectScope('(asdf:defsystem "x")', "asdf:defsystem", "keyword.control");
 });

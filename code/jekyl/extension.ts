@@ -113,7 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   // Install the Lisp dependencies and start clide as soon as the
-  // extension is active, not at the first mREPL: the reader colours
+  // extension is active, not at the first mREPL: the reader colors
   // and completes from the start. Whichever needs the install first
   // does the work; the others wait for it. A failure is shown at once.
   void session.ensure().catch((error: unknown) => {

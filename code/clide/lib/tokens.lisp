@@ -9,6 +9,7 @@
   (:import-from :clide/lib/lexicon
                 #:lambda-keyword-p
                 #:loop-keyword-p
+                #:standard-type-p
                 #:strip-package)
   (:import-from :clide/lib/forms
                 #:find-form
@@ -22,7 +23,7 @@
            #:token-start
            #:token-end
            #:token-type)
-  (:documentation "Colour tokens for Lisp source text, from the reader.
+  (:documentation "Color tokens for Lisp source text, from the reader.
 
 TOKENIZE says what each part of a text is: a comment, a string, a
 definition and the name it defines, a parameter and where it is used,
@@ -54,6 +55,9 @@ and token type.")
 
 (defvar *local-functions* '()
   "The names of the local functions in scope, lower case.")
+
+(defvar *types* '()
+  "The names of the types the text has defined so far, lower case.")
 
 (defun emit (start end type)
   "Record the stretch START to END as TYPE, when it is not empty."
@@ -299,9 +303,17 @@ say it is."
   (cons (bind node type) type))
 
 (defun walk-type-name (node)
-  "Record the symbol NODE as a type name, unless its spelling says it is
-something else, as t."
-  (emit-symbol node (or (static-type (bare-name node)) "typeName")))
+  "Record the symbol NODE, which names a type, as what it is: a constant
+by its spelling, as t; a type the standard defines; a type the text
+defined above, as its definition is; or nothing, when it is not known."
+  (let* ((name (bare-name node))
+         (type (cond ((static-type name))
+                     ((standard-type-p name) "standardType")
+                     ((member name *types* :test #'string=)
+                      "typeName"))))
+    (if type
+        (emit-symbol node type)
+        (walk-datum node))))
 
 (defun walk-type-names (node)
   "Walk NODE, a type name or a list of them."
@@ -319,7 +331,7 @@ an operator and the forms it takes, as (eql form)."
          (walk-skipped-children node)
          (let ((items (code-children node)))
            (if (symbol-node-p (first items))
-               (emit-symbol (first items) "typeName")
+               (walk-type-name (first items))
                (walk-datum (first items)))
            (dolist (item (rest items))
              (walk-code item))))
@@ -663,6 +675,12 @@ and the slots that follow it in an option of SLOT-KEYS."
                  (t (walk-datum-all items)))))
         (t (walk-datum node))))
 
+(defun note-type (node kind)
+  "Remember the name NODE, when KIND says it defines a type, so that
+the text below can refer to it."
+  (when (eq kind :type)
+    (pushnew (bare-name node) *types* :test #'string=)))
+
 (defun walk-definition (head parts form)
   "Walk a definition form: HEAD, the node of defun or the like, PARTS,
 the nodes after it, and FORM, what the table says of it."
@@ -681,7 +699,8 @@ the nodes after it, and FORM, what the table says of it."
           (rest (rest parts)))
       (when name
         (cond ((symbol-node-p name)
-               (emit-symbol name name-type))
+               (emit-symbol name name-type)
+               (note-type name kind))
               ((list-node-p name)
                (walk-skipped-children name)
                (let ((inside (code-children name)))
@@ -689,6 +708,7 @@ the nodes after it, and FORM, what the table says of it."
                         (emit-node name name-type))
                        ((and inside (symbol-node-p (first inside)))
                         (emit-symbol (first inside) name-type)
+                        (note-type (first inside) kind)
                         (if (eq shape :struct)
                             (dolist (option (rest inside))
                               (walk-struct-option
@@ -771,13 +791,14 @@ Characters above #xFFFF take two units."
         (lambda (offset) (aref table offset)))))
 
 (defun tokenize (text &key (features *features*))
-  "Return the colour tokens of TEXT, as a list of TOKENs in order, with
+  "Return the color tokens of TEXT, as a list of TOKENs in order, with
 offsets counted in UTF-16 code units.  FEATURES decide #+ and #-."
   (let ((*text* text)
         (*tokens* '())
         (*quoted* nil)
         (*locals* '())
         (*local-functions* '())
+        (*types* '())
         (units (utf16-offsets text)))
     (walk-all (scan text :features features))
     (let ((end 0)
