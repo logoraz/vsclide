@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { Ide } from "../base/ide";
+import { Session } from "../base/session";
 import { Features } from "../lib/features";
 import { Span, byLine, scan } from "../lib/highlight";
 import { IndentRules } from "../lib/indent-rules";
@@ -53,10 +54,14 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     { version: number; spans: Span[] }
   >();
 
-  /** RULES are those the Lisp has reported; see Indentation. */
+  /**
+   * RULES are those the Lisp has reported; see Indentation. SESSION is
+   * clide's, whose start the open files are coloured again for.
+   */
   constructor(
     private readonly ide: Ide,
     private readonly rules: IndentRules,
+    private readonly session: Session,
   ) {}
 
   /** Listen to the image, and return what to dispose of. */
@@ -70,6 +75,12 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
         this.dimmed.delete(document.uri.toString());
       }),
       new vscode.Disposable(() => clearTimeout(this.timer)),
+      // Files open before clide is up were coloured without its reader.
+      new vscode.Disposable(
+        this.session.onState((state) => {
+          if (state === "ready") this.refresh();
+        }),
+      ),
       new vscode.Disposable(
         this.ide.onEvent((event) => {
           if (event.type === "connected") {

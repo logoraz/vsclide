@@ -130,7 +130,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = new Diagnostics();
   const stickers = new Stickers(ide, panel);
   const indentation = new Indentation(ide);
-  const highlighting = new Highlighting(ide, indentation.rules);
+  const highlighting = new Highlighting(ide, indentation.rules, session);
   const repl = new ReplView(
     context.extensionUri,
     ide,
