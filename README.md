@@ -1,12 +1,12 @@
 # :VSCLIDE
 
-A full-powered Common Lisp IDE for VS Code, comes with its
-own Common Lisp reader (via Eclector) and the mighty power
-of the Lisp image via Slynk if you so choose. Brings the
-Emacs Sly experience to VS Code.
+A full-powered, Extensible Common Lisp IDE for VS Code,
+comes with its own Common Lisp reader (via Eclector) and
+the mighty power of the Lisp image via Slynk if you so choose. 
+Brings the Emacs Sly experience to VS Code.
 
 
-> **Status:** early development, version 0.3.1 is now available
+> **Status:** early development, version 0.3.2 is now available
 > on the VS Code Extension Marketplace and the Open VSX Registry.
 
 <p align="center">
@@ -47,9 +47,37 @@ Emacs Sly experience to VS Code.
   In addition, the Eclector arm reads your code and provides
   definitions and their names, parameters and where they are used, calls,
   reader macros (`#+` and `#-`) without code compilation. Full syntax
-  highlighting is powered once connected to Slynk.
+  highlighting is powered once connected to Slynk. See
+  [docs/syntax.md](docs/syntax.md) for what each color means.
 - **Key bindings:** a VS Code style set and a SLY and Emacs set
 - **Linux & Windows:** the same extension and the same Lisp side on both
+
+## Extensibility
+
+Planned for 0.4.0. Emacs users shape their editor in Lisp, and so can
+you here: an init file, `~/.config/vsclide/init.lisp`, that clide loads
+in its own package. Errors in it show up as problems and never stop the
+IDE.
+
+- **Forms and indentation:** teach the highlighter and indenter your own
+  macros with one line
+- **Commands:** Lisp functions that appear in the command palette
+- **Hooks:** run your code on connect, save or evaluation
+- **The editor:** show messages, edit text and prompt from Lisp
+
+A sketch; the API is not final:
+
+```lisp
+;; Highlight and indent a macro of your own like the standard ones.
+(define-forms :definer '("defroute") :kind :function :shape :lambda-list)
+
+;; Run code each time a Lisp connects.
+(define-hook :connect (connection)
+  "Announce the connection."
+  (notify "Connected to ~a." (connection-name connection)))
+```
+
+See [docs/architecture.md](docs/architecture.md) for the design.
 
 ## How it works
 
@@ -126,18 +154,18 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   [docs/keybindings.md](docs/keybindings.md).
 - Settings, all under `vsclide.`:
 
-  | Setting                | Controls                                                               |
-  | ---------------------- | ---------------------------------------------------------------------- |
-  | `lisp.command`         | the Lisp executable (default `sbcl`)                                   |
-  | `keymap`               | the key set: `auto`, `vscode` or `emacs`                               |
-  | `repl.*`               | opening on connect, Sylvester's art, package sync                      |
-  | `completion.*`         | the completion source (`slynk` or `document`), limit and documentation |
-  | `highlighting.*`       | the reader's colours, loaded macros, `#+`/`#-` forms                   |
-  | `definitions.enabled`  | go to definition                                                       |
-  | `references.*`         | find all references, and which kinds it searches                       |
-  | `diagnostics.*`        | compiler notes in the editor                                           |
-  | `signatureHelp.*`      | the lambda list popup                                                  |
-  | `stickers.autoRefresh` | fetching recordings after code runs                                    |
+  | Setting                | Controls                                             |
+  | ---------------------- | ---------------------------------------------------- |
+  | `lisp.command`         | the Lisp executable (default `sbcl`)                 |
+  | `keymap`               | the key set: `auto`, `vscode` or `emacs`             |
+  | `repl.*`               | opening on connect, Sylvester's art, package sync    |
+  | `completion.*`         | source (`slynk` or `document`), limit, documentation |
+  | `highlighting.*`       | the reader's colors, loaded macros, `#+`/`#-` forms  |
+  | `definitions.enabled`  | go to definition                                     |
+  | `references.*`         | find all references, and which kinds it searches     |
+  | `diagnostics.*`        | compiler notes in the editor                         |
+  | `signatureHelp.*`      | the lambda list popup                                |
+  | `stickers.autoRefresh` | fetching recordings after code runs                  |
 
 VSCLIDE never changes your settings.
 
@@ -145,6 +173,7 @@ VSCLIDE never changes your settings.
 
 - [docs/architecture.md](docs/architecture.md): the design
 - [docs/keybindings.md](docs/keybindings.md): the key bindings
+- [docs/syntax.md](docs/syntax.md): what the syntax colors mean
 - [docs/contributing.md](docs/contributing.md): building and contributing
 
 ## License

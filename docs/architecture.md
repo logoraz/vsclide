@@ -96,6 +96,47 @@ Rules:
 - esbuild bundles into `out/`; `tsc` only type-checks; tests run with
   `node --test`
 
+## Extensibility
+
+Planned for 0.4.0; none of it is built yet. The aim is what Emacs and
+SLY give a user: their own Lisp, run inside the IDE, to change how it
+behaves.
+
+- User code lives in `~/.config/vsclide/init.lisp`, loaded by clide at
+  startup; a project may add a `.vsclide.lisp` that loads after it
+- It loads in its own package, each form under `handler-case`; an error
+  is reported to VS Code as a problem and never stops clide
+- Each extension macro expands to a table entry, as `define-forms` does,
+  so the reader arm evaluates nothing and the walker still knows no names
+- Extension points:
+  - `define-forms`, the lexicon and indentation rules, which exist as
+    data already
+  - `define-command`, a Lisp function exposed as a JSON-RPC method
+  - `define-hook`, run on connect, save or eval results
+  - calls back into VS Code (messages, edits, prompts)
+- VS Code declares commands in `package.json`, so Lisp commands run from
+  one "VSCLIDE: Run Command" picker, not as palette entries of their own
+
+The order of the work within 0.4.0:
+
+1. The init file, with `define-forms` and indentation rules
+2. `define-command` and the picker
+3. `define-hook`
+4. Calls back into VS Code, last, as it needs a stable API in jekyl and
+   decisions on what user code may do to the editor
+
+Where it lives in clide:
+
+- `lib/extension.lisp`: the `clide-user` package, `define-command` and
+  `define-hook`, and their tables; `define-forms` stays in `forms.lisp`
+- `base/extension.lisp`: loads the init file safely, fires hooks, reports
+  errors, and serves the RPC methods for commands
+- `startup.lisp`: the start routine `main` calls to load the init file;
+  top-level files are the interface module
+
+Porting clide to run on egcl as well as SBCL is separate and comes before
+1.0; it does not hold up these stages.
+
 ## Packaging
 
 - Linux & Windows only, for now
