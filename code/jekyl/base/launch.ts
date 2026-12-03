@@ -32,6 +32,21 @@ const WATCH_PARENT =
   "(loop (unless (read-char *standard-input* nil nil) " +
   "(sb-ext:exit :code 0 :abort t)))";
 
+/**
+ * Load slynk with the ocicl runtime's download switched off, then put
+ * it back: slynk comes from the pinned install of clide, and a miss
+ * must fail, not fetch slynk into the user's folder, which is where
+ * this process runs.
+ */
+const LOAD_SLYNK =
+  '(let ((flag (find-symbol "*DOWNLOAD*" "OCICL-RUNTIME"))) ' +
+  "(if (and flag (boundp flag)) " +
+  "(let ((was (symbol-value flag))) " +
+  "(setf (symbol-value flag) nil) " +
+  '(unwind-protect (asdf:load-system "slynk") ' +
+  "(setf (symbol-value flag) was))) " +
+  '(asdf:load-system "slynk")))';
+
 /** The arguments that run each --eval form in order, quietly. */
 function evalArgs(...forms: string[]): string[] {
   return [
@@ -47,21 +62,37 @@ export function clideArgs(): string[] {
 }
 
 /**
+ * Return the directory of the system definition FILE, with forward
+ * slashes and a trailing one, which Lisp reads as a directory on every
+ * platform.
+ */
+export function systemDirectory(file: string): string {
+  const slashed = file.replace(/\\/g, "/");
+  return slashed.slice(0, slashed.lastIndexOf("/") + 1);
+}
+
+/**
  * Arguments that load slynk, start its server on an ephemeral loopback
  * port that takes any number of connections, announce the port and
  * keep the process alive until its parent is gone. With SYSTEM, the
  * path of a slynk system definition, that slynk is loaded, as the one
- * clide is tested with, whatever the user's own systems offer.
+ * clide is tested with, whatever the user's own systems offer. Its
+ * directory goes on the ASDF central registry, and ocicl may not
+ * download while slynk loads, so slynk is never installed into the
+ * user's folder.
  */
 export function slynkArgs(system?: string): string[] {
   const server = "(slynk:create-server :port 0 :dont-close t)";
   const register = system
-    ? [`(asdf:load-asd ${JSON.stringify(system)})`]
+    ? [
+        `(push (pathname ${JSON.stringify(systemDirectory(system))}) ` +
+          "asdf:*central-registry*)",
+      ]
     : [];
   return evalArgs(
     REQUIRE_ASDF,
     ...register,
-    '(asdf:load-system "slynk")',
+    LOAD_SLYNK,
     ANNOUNCE.replace("PORT", server),
     WATCH_PARENT,
   );

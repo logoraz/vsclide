@@ -11,7 +11,7 @@ import {
   pinStamp,
   slynkSystemPath,
 } from "../base/setup";
-import { slynkArgs } from "../base/launch";
+import { slynkArgs, systemDirectory } from "../base/launch";
 
 const CSV =
   "alexandria, ghcr.io/a@sha256:1, alexandria-1/alexandria.asd\n" +
@@ -81,14 +81,32 @@ test("slynk is found only once it is installed", () =>
     assert.equal(await findSlynk(directory), file);
   }));
 
-test("slynk launches with the pinned system when there is one", () => {
+test("slynk launches from the pinned system when there is one", () => {
   const plain = slynkArgs();
-  assert.ok(!plain.some((arg) => arg.includes("load-asd")));
+  assert.ok(!plain.some((arg) => arg.includes("central-registry")));
   const pinned = slynkArgs("/x/clide/ocicl/sly-1/slynk/slynk.asd");
-  const asd = pinned.findIndex((arg) => arg.includes("load-asd"));
+  const registry = pinned.findIndex((arg) => arg.includes("central-registry"));
   const load = pinned.findIndex((arg) => arg.includes("load-system"));
-  assert.ok(asd >= 0 && asd < load);
-  assert.ok(pinned[asd].includes('"/x/clide/ocicl/sly-1/slynk/slynk.asd"'));
+  assert.ok(registry >= 0 && registry < load);
+  assert.ok(pinned[registry].includes('"/x/clide/ocicl/sly-1/slynk/"'));
+  assert.ok(!pinned.some((arg) => arg.includes("load-asd")));
+});
+
+test("slynk loads with the ocicl download switched off", () => {
+  for (const args of [slynkArgs(), slynkArgs("/x/slynk/slynk.asd")]) {
+    const load = args.findIndex((arg) => arg.includes("load-system"));
+    const server = args.findIndex((arg) => arg.includes("create-server"));
+    assert.ok(load >= 0 && load < server);
+    assert.ok(args[load].includes('"*DOWNLOAD*" "OCICL-RUNTIME"'));
+    assert.ok(args[load].includes("unwind-protect"));
+  }
+});
+
+test("the system directory reads the same on Windows", () => {
+  assert.equal(
+    systemDirectory("C:\\x\\clide\\ocicl\\sly-1\\slynk\\slynk.asd"),
+    "C:/x/clide/ocicl/sly-1/slynk/",
+  );
 });
 
 test("slynk exits when its standard input ends", () => {
