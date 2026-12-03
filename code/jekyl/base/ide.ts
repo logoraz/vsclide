@@ -24,6 +24,7 @@ import {
   Reference,
 } from "./language";
 import { DocumentSymbol } from "../lib/completion";
+import { ConfigReport, parseConfigReport } from "../lib/config";
 import { ReaderToken, parseTokens } from "../lib/tokens";
 import { LiveRule, toLiveRules } from "../lib/indent-rules";
 import { LaunchOptions, LispProcess, startSlynk } from "./process";
@@ -917,6 +918,25 @@ export class Ide {
     try {
       return parseTokens(
         await this.session.request("document/tokens", { text, features }),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Ask clide what loading the user's config file found, or load the
+   * file again first when RELOAD. Returns undefined while clide is not
+   * running, and when it cannot answer.
+   */
+  async configReport(reload = false): Promise<ConfigReport | undefined> {
+    if (!this.session.running) return undefined;
+    try {
+      return parseConfigReport(
+        await this.session.request(
+          reload ? "config/reload" : "config/problems",
+          {},
+        ),
       );
     } catch {
       return undefined;

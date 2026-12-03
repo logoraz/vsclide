@@ -19,6 +19,7 @@
                              (:file "reader")
                              (:file "lexicon")
                              (:file "forms"  :depends-on ("lexicon"))
+                             (:file "extension" :depends-on ("forms"))
                              (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"
@@ -33,11 +34,13 @@
                              (:file "inspector"   :depends-on ("ide"))
                              (:file "language"    :depends-on ("ide" "location"))
                              (:file "indentation" :depends-on ("ide"))
-                             (:file "document"    :depends-on ("ide"))))
+                             (:file "document"    :depends-on ("ide"))
+                             (:file "extension"   :depends-on ("ide"))))
                (:module "interface"
                 :pathname "./"
                 :depends-on ("lib" "base")
-                :components ((:file "clide"))))
+                :components ((:file "startup")
+                             (:file "clide" :depends-on ("startup")))))
   :in-order-to ((test-op (test-op "clide/tests")))
   :build-operation "program-op"
   :build-pathname "../../out/clide"

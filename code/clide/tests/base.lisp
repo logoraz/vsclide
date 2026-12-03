@@ -20,6 +20,17 @@
                 #:stop-server)
   (:import-from :clide/base/document
                 #:document-symbols)
+  (:import-from :clide/base/extension
+                #:load-config
+                #:state-path
+                #:state-exists
+                #:state-problems
+                #:problem-message
+                #:problem-line
+                #:register-config-methods)
+  (:import-from :clide/lib/forms
+                #:find-form
+                #:form-role)
   (:export #:base-suite)
   (:documentation "Tests for the base module."))
 
@@ -237,3 +248,79 @@ expression itself is no symbol."
   "A symbol keeps its first spelling, and #: is not part of it."
   (is (equal '("Foo" "bar")
              (symbol-names "(Foo FOO foo #:bar)"))))
+
+
+;;; Config
+
+(defun config-problems (text)
+  "Load TEXT as a config file and return its problems, each as a list
+of its line and message."
+  (uiop:with-temporary-file (:stream out :pathname path
+                             :direction :output :type "lisp")
+    (write-string text out)
+    (finish-output out)
+    (mapcar (lambda (problem)
+              (list (problem-line problem) (problem-message problem)))
+            (state-problems (load-config path)))))
+
+(test config-defines-forms
+  "A config calls define-forms, and the form is known afterward."
+  (is (null (config-problems
+             "(define-forms :definer '(\"defroute-locutus\")
+                           :kind :function :shape :lambda-list)")))
+  (is (eq :definer (form-role (find-form "defroute-locutus")))))
+
+(test config-continues-after-a-bad-form
+  "A form that fails is a problem on its line and the rest still run."
+  (let ((problems
+          (config-problems
+           (format nil "(error \"boom\")~%~
+                        (define-forms :definer '(\"defnext-locutus\"))~%~
+                        (no-such-function-locutus)"))))
+    (is (equal '(1 3) (mapcar #'first problems)))
+    (is (search "boom" (second (first problems))))
+    (is (eq :definer (form-role (find-form "defnext-locutus"))))))
+
+(test config-stops-at-an-unreadable-form
+  "A form that cannot be read ends the file, and the ones before it ran."
+  (let ((problems
+          (config-problems
+           (format nil "(define-forms :definer '(\"defbefore-locutus\"))~%~
+                        (unclosed"))))
+    (is (equal '(2) (mapcar #'first problems)))
+    (is (eq :definer (form-role (find-form "defbefore-locutus"))))))
+
+(test config-missing-file-is-fine
+  "No file, and no path, are no problem."
+  (let ((state (load-config "/nonexistent/locutus/config.lisp")))
+    (is (not (state-exists state)))
+    (is (null (state-problems state))))
+  (is (null (state-path (load-config nil)))))
+
+(test config-methods-report-problems
+  "config/reload loads the file again, and config/problems says what
+it found."
+  (uiop:with-temporary-file (:stream out :pathname path
+                             :direction :output :type "lisp")
+    (write-string (format nil "(+ 1 2)~%(error \"boom\")") out)
+    (finish-output out)
+    (let ((server (make-server :token (token))))
+      (register-config-methods server path)
+      (let ((port (start-server server)))
+        (unwind-protect
+             (multiple-value-bind (socket stream) (connect port)
+               (unwind-protect
+                    (progn
+                      (initialize stream (token))
+                      (let* ((reply (call stream 2 "config/reload"))
+                             (result (gethash "result" reply))
+                             (problems (gethash "problems" result)))
+                        (is (gethash "exists" result))
+                        (is (= 1 (length problems)))
+                        (is (= 2 (gethash "line" (aref problems 0)))))
+                      (let ((result (gethash "result"
+                                             (call stream 3
+                                                   "config/problems"))))
+                        (is (= 1 (length (gethash "problems" result))))))
+                 (socket-close socket)))
+          (stop-server server))))))

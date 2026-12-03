@@ -18,7 +18,8 @@ VS Code <-> jekyl <-- JSON-RPC --> clide <-- slynk wire --> image
 ## Layout
 
 ```
-code/clide/   clide.asd, clide.lisp (main), ocicl.csv, tests/
+code/clide/   clide.asd, clide.lisp (main), startup.lisp, ocicl.csv,
+              tests/
   base/       server, slynk-client, ide, document, and one file each
               for debugger, inspector, stickers, language, ...
   lib/        jsonrpc, slynk-wire, reader, lexicon, forms, tokens, ...
@@ -67,6 +68,12 @@ data/syntax/  TextMate grammar, language configuration
 - `symbols {text, features?}`: distinct symbols, kind and count
 - `tokens {text, features?}`: typed tokens, UTF-16 offsets
 
+### `config/*` (needs no image)
+
+- `problems`: `{path, exists, problems: [{message, line}]}`, what
+  loading the user's config found
+- `reload`: load the config again and return the same
+
 ## Arms
 
 Three sources of knowledge about the code, in order of precedence:
@@ -98,12 +105,16 @@ Rules:
 
 ## Extensibility
 
-Planned for 0.4.0; none of it is built yet. The aim is what Emacs and
-SLY give a user: their own Lisp, run inside the IDE, to change how it
-behaves.
+Planned for 0.4.0; phase 1 is built, the rest is not. The aim is what
+Emacs and SLY give a user: their own Lisp, run inside the IDE, to change
+how it behaves.
 
-- User code lives in `~/.config/vsclide/init.lisp`, loaded by clide at
-  startup; a project may add a `.vsclide.lisp` that loads after it
+- User code lives in `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`
+  is honored, and `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` names
+  another file), loaded by clide at startup
+- A project may add a `.vsclide.lisp` that loads after it, only in a
+  trusted workspace, as it would run code from whatever repository is
+  opened
 - It loads in its own package, each form under `handler-case`; an error
   is reported to VS Code as a problem and never stops clide
 - Each extension macro expands to a table entry, as `define-forms` does,
@@ -119,7 +130,10 @@ behaves.
 
 The order of the work within 0.4.0:
 
-1. The init file, with `define-forms` and indentation rules
+1. The scaffold of the config file: the `clide-user` package, a loader
+   that runs each form alone and reports failures as problems, and
+   `define-forms`; `VSCLIDE: Reload Config` loads it again
+   1b. Indentation rules, and how they merge with the image's
 2. `define-command` and the picker
 3. `define-hook`
 4. Calls back into VS Code, last, as it needs a stable API in jekyl and
@@ -127,12 +141,16 @@ The order of the work within 0.4.0:
 
 Where it lives in clide:
 
-- `lib/extension.lisp`: the `clide-user` package, `define-command` and
-  `define-hook`, and their tables; `define-forms` stays in `forms.lisp`
-- `base/extension.lisp`: loads the init file safely, fires hooks, reports
-  errors, and serves the RPC methods for commands
-- `startup.lisp`: the start routine `main` calls to load the init file;
-  top-level files are the interface module
+- `lib/extension.lisp`: the `clide-user` package and where the config
+  is; later `define-command` and `define-hook`, and their tables;
+  `define-forms` stays in `forms.lisp`
+- `base/extension.lisp`: loads the config file safely, reports errors
+  as problems and serves `config/*`; later fires hooks and serves the
+  RPC methods for commands
+- `startup.lisp`: the start routine `main` calls to load the config
+  file; top-level files are the interface module
+- jekyl, `interface/config.ts`: shows the problems in the Problems panel
+  and as a warning, and runs `VSCLIDE: Reload Config`
 
 Porting clide to run on egcl as well as SBCL is separate and comes before
 1.0; it does not hold up these stages.

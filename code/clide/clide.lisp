@@ -22,6 +22,10 @@
                 #:register-indentation-methods)
   (:import-from :clide/base/document
                 #:register-document-methods)
+  (:import-from :clide/base/extension
+                #:register-config-methods)
+  (:import-from :clide/startup
+                #:start-config)
   (:export #:main)
   (:documentation "Entry point for the clide process."))
 
@@ -30,15 +34,16 @@
 
 ;;; Code:
 
-(defun register-builtin-methods (server)
+(defun register-builtin-methods (server &optional config-path)
   "Register the built-in methods on SERVER: ping, the ide/ methods and
 the debugger, inspector, language, compiler, sticker and indentation
-methods, and the document methods."
+methods, the document methods, and the config methods for CONFIG-PATH."
   (register-method server "ping"
                    (lambda (params)
                      (declare (ignore params))
                      "pong"))
   (register-document-methods server)
+  (register-config-methods server config-path)
   (let ((ide (register-ide-methods server)))
     (register-debugger-methods ide)
     (register-inspector-methods ide)
@@ -61,8 +66,9 @@ extension that started it is gone."
     (when (or (null token) (zerop (length token)))
       (format *error-output* "clide: CLIDE_TOKEN is not set.~%")
       (uiop:quit 2))
-    (let ((server (make-server :token token :log-fn #'log-to-stderr)))
-      (register-builtin-methods server)
+    (let ((server (make-server :token token :log-fn #'log-to-stderr))
+          (config-path (start-config #'log-to-stderr)))
+      (register-builtin-methods server config-path)
       (let ((port (start-server server)))
         (fresh-line)
         (format t "{\"port\":~d}~%" port)

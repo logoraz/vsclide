@@ -1,0 +1,72 @@
+(defpackage :clide-user
+  (:use :cl)
+  (:import-from :clide/lib/forms
+                #:define-forms)
+  (:export #:define-forms)
+  (:documentation "The package the user's config.lisp is read in.  It
+uses only what a config may call, so what it exports is the interface
+the user has; later phases add define-command and define-hook."))
+
+(defpackage :clide/lib/extension
+  (:use :cl)
+  (:export #:user-package-name
+           #:config-directory
+           #:config-path)
+  (:documentation "Where the user's config is, and the package it is
+read in."))
+
+(in-package :clide/lib/extension)
+
+
+;;; Code:
+;;;
+;;; The config is one file, config.lisp, in a directory named vsclide in
+;;; the user's configuration directory, the same for every editor that
+;;; runs the extension.  CLIDE_CONFIG, when set, names the file instead.
+
+(defparameter *directory-name* "vsclide"
+  "The name of the directory the config is in.")
+
+(defparameter *file-name* "config.lisp"
+  "The name of the config file.")
+
+(defun user-package-name ()
+  "Return the name of the package the config is read in."
+  "CLIDE-USER")
+
+(defun environment-value (name getenv)
+  "Return the value of the variable NAME by GETENV, or NIL when it is
+unset or empty."
+  (let ((value (funcall getenv name)))
+    (and value (plusp (length value)) value)))
+
+(defun config-directory (&key (getenv #'uiop:getenv)
+                           (windows (uiop:os-windows-p)))
+  "Return the directory the config is in, as a pathname, or NIL when
+there is no place to look.  On Windows it is vsclide in APPDATA; else
+vsclide in XDG_CONFIG_HOME, or in .config of the home directory.
+GETENV and WINDOWS stand in for the environment, for testing."
+  (let ((base (if windows
+                  (environment-value "APPDATA" getenv)
+                  (or (environment-value "XDG_CONFIG_HOME" getenv)
+                      (let ((home (environment-value "HOME" getenv)))
+                        (and home
+                             (concatenate 'string
+                                          (string-right-trim "/" home)
+                                          "/.config")))))))
+    (and base
+         (uiop:ensure-directory-pathname
+          (concatenate 'string
+                       (string-right-trim "/\\" base)
+                       "/" *directory-name*)))))
+
+(defun config-path (&key (getenv #'uiop:getenv)
+                      (windows (uiop:os-windows-p)))
+  "Return the path of the config file, as a pathname, or NIL when there
+is no place to look.  CLIDE_CONFIG names it when set; else it is
+config.lisp in the config directory.  GETENV and WINDOWS stand in for
+the environment, for testing."
+  (let ((named (environment-value "CLIDE_CONFIG" getenv))
+        (directory (config-directory :getenv getenv :windows windows)))
+    (cond (named (pathname named))
+          (directory (merge-pathnames *file-name* directory)))))

@@ -55,7 +55,7 @@ Brings the Emacs Sly experience to VS Code.
 ## Extensibility
 
 Planned for 0.4.0. Emacs users shape their editor in Lisp, and so can
-you here: an init file, `~/.config/vsclide/init.lisp`, that clide loads
+you here: an init file, `~/.config/vsclide/config.lisp`, that clide loads
 in its own package. Errors in it show up as problems and never stop the
 IDE.
 

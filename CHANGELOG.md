@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 (2026-12-05)
+
+- TBD
+
 ## 0.3.2 (2026-12-01)
 
 - Color the forms of classes, conditions and structures: initforms,

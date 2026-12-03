@@ -2,7 +2,7 @@
   "name": "vsclide",
   "displayName": ":VSCLIDE",
   "description": "A full-powered Common Lisp IDE for VS Code.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "publisher": "logoraz",
   "license": "MIT",
   "repository": {
@@ -66,6 +66,10 @@
       {
         "command": "vsclide.disconnect",
         "title": "VSCLIDE: Disconnect"
+      },
+      {
+        "command": "vsclide.reloadConfig",
+        "title": "VSCLIDE: Reload Config"
       },
       {
         "command": "vsclide.restart",
