@@ -2,7 +2,11 @@
 
 ## 0.3.3 (2026-12-05)
 
-- TBD
+- Load a user config file, `~/.config/vsclide/config.lisp`, with
+  `define-forms`; failures show as problems, and `VSCLIDE: Reload Config`
+  loads it again.
+- Fix ocicl installing slynk into the folder of the first Lisp file on
+  Windows.
 
 ## 0.3.2 (2026-12-01)
 

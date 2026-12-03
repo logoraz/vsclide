@@ -43,6 +43,8 @@ data/syntax/  TextMate grammar, language configuration
 - Both processes exit on standard input EOF, so they end with the
   extension however it ends
 - An installed extension runs `ocicl install` once per `ocicl.csv`
+- Slynk loads from the pinned install, with ocicl's download off, so
+  it is never installed into the user's folder
 
 ## Protocol
 
@@ -105,9 +107,9 @@ Rules:
 
 ## Extensibility
 
-Planned for 0.4.0; phase 1 is built, the rest is not. The aim is what
-Emacs and SLY give a user: their own Lisp, run inside the IDE, to change
-how it behaves.
+Phase 1 shipped in 0.3.3; the rest is planned for 0.4.0. The aim is
+what Emacs and SLY give a user: their own Lisp, run inside the IDE, to
+change how it behaves.
 
 - User code lives in `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`
   is honored, and `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` names
