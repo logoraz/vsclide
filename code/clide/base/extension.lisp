@@ -40,10 +40,19 @@
 ;;;       forms a first load defined stay defined, even if removed from
 ;;;       the file; they go when clide restarts.
 
-(defstruct (problem (:constructor make-problem (message line)))
-  "What went wrong with one form of the config."
-  message
-  line)
+(defclass problem ()
+  ((message :initarg :message :reader problem-message)
+   (line :initarg :line :reader problem-line))
+  (:documentation "What went wrong with one form of the config."))
+
+(defmethod print-object ((problem problem) stream)
+  (print-unreadable-object (problem stream :type t)
+    (format stream "line ~d: ~a" (problem-line problem)
+            (problem-message problem))))
+
+(defun make-problem (message line)
+  "Return the problem MESSAGE, found in the form beginning on LINE."
+  (make-instance 'problem :message message :line line))
 
 (defstruct (config-state (:conc-name state-)
                          (:constructor make-config-state

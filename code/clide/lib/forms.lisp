@@ -65,13 +65,29 @@ without an image.  DEFINE-FORMS adds more."))
 ;;;                 :names        (name...) body, as with-gensyms
 ;;;                 :loop         the clauses of loop
 
-(defstruct (form (:constructor make-form (role kind shape
-                                          &optional code-keys lambda-keys
-                                          slot-keys)))
-  "What a form does: its ROLE, the KIND of a definer, its SHAPE, the
-CODE-KEYS of a :class and the LAMBDA-KEYS and SLOT-KEYS of a :struct,
-keywords written in lower case."
-  role kind shape code-keys lambda-keys slot-keys)
+(defclass form ()
+  ((role :initarg :role :initform nil :reader form-role)
+   (kind :initarg :kind :initform nil :reader form-kind)
+   (shape :initarg :shape :initform nil :reader form-shape)
+   (code-keys :initarg :code-keys :initform '() :reader form-code-keys)
+   (lambda-keys :initarg :lambda-keys :initform '()
+                :reader form-lambda-keys)
+   (slot-keys :initarg :slot-keys :initform '() :reader form-slot-keys))
+  (:documentation "What a form does: its ROLE, the KIND of a definer,
+its SHAPE, the CODE-KEYS of a :class and the LAMBDA-KEYS and SLOT-KEYS of
+a :struct, keywords written in lower case."))
+
+(defmethod print-object ((form form) stream)
+  (print-unreadable-object (form stream :type t)
+    (format stream "~s ~s ~s" (form-role form) (form-kind form)
+            (form-shape form))))
+
+(defun make-form (role kind shape &optional code-keys lambda-keys
+                                    slot-keys)
+  "Return a form of ROLE, KIND and SHAPE, with the keys given."
+  (make-instance 'form :role role :kind kind :shape shape
+                       :code-keys code-keys :lambda-keys lambda-keys
+                       :slot-keys slot-keys))
 
 (defvar *forms* (make-hash-table :test 'equal)
   "The forms known, by lower case name without a package.")

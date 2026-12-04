@@ -116,18 +116,28 @@ connections by id, and the slynk event handlers they share."
   (next-id 1 :type integer)
   (handlers (make-hash-table) :type hash-table))
 
-(defstruct (ide (:constructor make-ide (hub id name host port)))
-  "One connection: its id and name, where it goes, the slynk client and
-the REPLs open on it.  The IDE methods take one of these."
-  hub
-  id
-  name
-  host
-  port
-  (lock (make-lock "clide-ide"))
-  (load-lock (make-lock "clide-ide-load"))
-  (client nil)
-  (repls (make-hash-table) :type hash-table))
+(defclass ide ()
+  ((hub :initarg :hub :reader ide-hub)
+   (id :initarg :id :reader ide-id)
+   (name :initarg :name :reader ide-name)
+   (host :initarg :host :reader ide-host)
+   (port :initarg :port :reader ide-port)
+   (lock :initform (make-lock "clide-ide") :reader ide-lock)
+   (load-lock :initform (make-lock "clide-ide-load")
+              :reader ide-load-lock)
+   (client :initform nil :accessor ide-client)
+   (repls :initform (make-hash-table) :reader ide-repls))
+  (:documentation "One connection: its id and name, where it goes, the
+slynk client and the REPLs open on it.  The IDE methods take one of
+these."))
+
+(defmethod print-object ((ide ide) stream)
+  (print-unreadable-object (ide stream :type t)
+    (format stream "~d ~a" (ide-id ide) (ide-name ide))))
+
+(defun make-ide (hub id name host port)
+  "Return the connection ID, called NAME, of HUB to HOST and PORT."
+  (make-instance 'ide :hub hub :id id :name name :host host :port port))
 
 (defun ide-server (ide)
   "Return the server that IDE notifies."
