@@ -24,6 +24,11 @@ import {
   Reference,
 } from "./language";
 import { DocumentSymbol } from "../lib/completion";
+import {
+  UserCommand,
+  parseCommandList,
+  parseCommandMessage,
+} from "../lib/commands";
 import { ConfigReport, parseConfigReport } from "../lib/config";
 import { ReaderToken, parseTokens } from "../lib/tokens";
 import { LiveRule, toLiveRules } from "../lib/indent-rules";
@@ -941,6 +946,35 @@ export class Ide {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The commands the user's config file defines, or undefined while
+   * clide is not running, and when it cannot answer.
+   */
+  async userCommands(): Promise<UserCommand[] | undefined> {
+    if (!this.session.running) return undefined;
+    try {
+      return parseCommandList(await this.session.request("commands/list", {}));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Run the user's command NAME on the active connection, if there is
+   * one, and return the string it returned, if it returned one. Rejects
+   * with the error clide reports when the command fails.
+   */
+  async runUserCommand(name: string): Promise<string | undefined> {
+    return parseCommandMessage(
+      await this.session.request("commands/run", {
+        name,
+        ...(this.activeId === undefined
+          ? {}
+          : { connectionId: this.activeId }),
+      }),
+    );
   }
 
   /**

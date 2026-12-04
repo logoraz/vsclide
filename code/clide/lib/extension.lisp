@@ -2,10 +2,17 @@
   (:use :cl)
   (:import-from :clide/lib/forms
                 #:define-forms)
-  (:export #:define-forms)
+  (:import-from :clide/lib/commands
+                #:command
+                #:run-command
+                #:define-command)
+  (:export #:define-forms
+           #:command
+           #:run-command
+           #:define-command)
   (:documentation "The package the user's config.lisp is read in.  It
 uses only what a config may call, so what it exports is the interface
-the user has; later phases add define-command and define-hook."))
+the user has; a later phase adds define-hook."))
 
 (defpackage :clide/lib/extension
   (:use :cl)

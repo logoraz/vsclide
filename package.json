@@ -72,6 +72,10 @@
         "title": "VSCLIDE: Reload Config"
       },
       {
+        "command": "vsclide.runCommand",
+        "title": "VSCLIDE: Run Command"
+      },
+      {
         "command": "vsclide.restart",
         "title": "VSCLIDE: Restart Lisp"
       },

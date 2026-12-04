@@ -19,7 +19,8 @@
                              (:file "reader")
                              (:file "lexicon")
                              (:file "forms"  :depends-on ("lexicon"))
-                             (:file "extension" :depends-on ("forms"))
+                             (:file "commands")
+                             (:file "extension" :depends-on ("forms" "commands"))
                              (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"
@@ -35,7 +36,8 @@
                              (:file "language"    :depends-on ("ide" "location"))
                              (:file "indentation" :depends-on ("ide"))
                              (:file "document"    :depends-on ("ide"))
-                             (:file "extension"   :depends-on ("ide"))))
+                             (:file "extension"   :depends-on ("ide"))
+                             (:file "commands"    :depends-on ("ide" "extension"))))
                (:module "interface"
                 :pathname "./"
                 :depends-on ("lib" "base")

@@ -19,6 +19,7 @@
            #:problem-message
            #:problem-line
            #:reload-config
+           #:describe-condition
            #:register-config-methods)
   (:documentation "Loads the user's config file, whatever is in it."))
 

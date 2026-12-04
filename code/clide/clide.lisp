@@ -24,6 +24,8 @@
                 #:register-document-methods)
   (:import-from :clide/base/extension
                 #:register-config-methods)
+  (:import-from :clide/base/commands
+                #:register-command-methods)
   (:import-from :clide/startup
                 #:start-config)
   (:export #:main)
@@ -37,7 +39,8 @@
 (defun register-builtin-methods (server &optional config-path)
   "Register the built-in methods on SERVER: ping, the ide/ methods and
 the debugger, inspector, language, compiler, sticker and indentation
-methods, the document methods, and the config methods for CONFIG-PATH."
+methods, the document methods, the config methods for CONFIG-PATH and
+the command methods."
   (register-method server "ping"
                    (lambda (params)
                      (declare (ignore params))
@@ -50,7 +53,8 @@ methods, the document methods, and the config methods for CONFIG-PATH."
     (register-language-methods ide)
     (register-compiler-methods ide)
     (register-sticker-methods ide)
-    (register-indentation-methods ide)))
+    (register-indentation-methods ide)
+    (register-command-methods ide)))
 
 (defun log-to-stderr (control &rest args)
   "Write a formatted log line to standard error.

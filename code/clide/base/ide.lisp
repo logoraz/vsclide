@@ -33,6 +33,8 @@
            #:ide
            #:ide-server
            #:ide-id
+           #:hub-server
+           #:find-optional-connection
            #:require-client
            #:find-repl
            #:repl-server-id
@@ -277,6 +279,15 @@ several are open and none is named."
               (t (raise +invalid-params+
                         (format nil "connectionId is needed with ~
                                      several connections."))))))))
+
+(defun find-optional-connection (hub params)
+  "Return the connection FIND-CONNECTION would, or NIL when none is open
+and PARAMS names none."
+  (if (or (optional-integer params "connectionId")
+          (plusp (with-lock-held ((hub-lock hub))
+                   (hash-table-count (hub-connections hub)))))
+      (find-connection hub params)
+      nil))
 
 (defun forget-connection (ide)
   "Remove IDE from the table of its hub, and return its client, if any;
