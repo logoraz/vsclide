@@ -18,11 +18,15 @@ VS Code <-> jekyl <-- JSON-RPC --> clide <-- slynk wire --> image
 ## Layout
 
 ```
-code/clide/   clide.asd, clide.lisp (main), startup.lisp, ocicl.csv,
-              tests/
-  base/       server, slynk-client, ide, document, and one file each
-              for debugger, inspector, stickers, language, ...
-  lib/        jsonrpc, slynk-wire, reader, lexicon, forms, tokens, ...
+code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
+              parent.lisp, ide.lisp (ide methods), events.lisp
+  base/       the core: jsonrpc, slynk-wire, server, slynk-client, hub,
+              and one file each for debugger, inspector, stickers,
+              language, ...
+  reader/     the eclector arm: reader, lexicon, forms, tokens, document
+  extension/  the user's Lisp: user, config, commands, hooks,
+              indentation, vscode
+  tests/      harness/, then base/, reader/ and extension/ to match
 code/jekyl/   extension.ts (wiring), tests/
   base/       controller and process logic; knows no VS Code API
   lib/        pure helpers
@@ -31,7 +35,9 @@ code/jekyl/   extension.ts (wiring), tests/
 data/syntax/  TextMate grammar, language configuration
 ```
 
-- `base/` holds the stateful parts, `lib/` the pure ones
+- clide: `base/` knows nothing of the arms; `reader/` and `extension/`
+  sit on it, and the files at the top wire everything together
+- jekyl: `base/` holds the stateful parts, `lib/` the pure ones
 - No `src` directory; directories are named by role
 
 ## Runtime
@@ -116,8 +122,8 @@ question that is cancelled, or not answered in time, is NIL.
 Three sources of knowledge about the code, in order of precedence:
 
 - **slynk**: the running image knows what symbols are
-- **eclector**: `lib/reader.lisp` reads the text, tolerant of broken
-  input; `lib/tokens.lisp` walks it for scope and roles
+- **eclector**: `reader/reader.lisp` reads the text, tolerant of broken
+  input; `reader/tokens.lisp` walks it for scope and roles
 - **static**: the TextMate grammar and TypeScript scanners; works
   before anything runs
 
@@ -126,7 +132,7 @@ Rules:
 - Slynk beats eclector beats the static fallback
 - clide starts when the extension activates, so reader colors and
   document completion are there from the start
-- Knowledge of forms is data: `lib/forms.lisp` maps a form's name to
+- Knowledge of forms is data: `reader/forms.lisp` maps a form's name to
   its role and shape; the walker knows no names, so supporting a
   library is one `define-forms` line
 
@@ -173,11 +179,10 @@ Your own Lisp, run inside the IDE, as in Emacs and SLY. Shipped in 0.4.0.
 - **How:** clide sends requests to jekyl (`ui/*`, `editor/*`) and waits
   for the reply; prompts time out to NIL after 5 minutes
 
-Where: `lib/` holds the macros and tables (`extension`, `forms`,
-`commands`, `hooks`, `indentation`, `vscode`); `base/` serves them
-(`extension`, `commands`, `hooks`, `events`, `vscode`); jekyl has
-`interface/config.ts`, `user-commands.ts`, `editor-events.ts` and
-`editor-calls.ts`.
+Where: `extension/` holds the macros and tables and serves them
+(`user`, `config`, `commands`, `hooks`, `indentation`, `vscode`);
+`events.lisp` fires the save hook; jekyl has `interface/config.ts`,
+`user-commands.ts`, `editor-events.ts` and `editor-calls.ts`.
 
 Planned: porting clide to egcl, before 1.0.
 

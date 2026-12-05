@@ -1,6 +1,6 @@
 (defpackage :clide/base/server
   (:use :cl)
-  (:import-from :bordeaux-threads
+  (:import-from :bordeaux-threads-2
                 #:make-lock
                 #:make-thread
                 #:join-thread
@@ -17,7 +17,7 @@
                 #:socket-shutdown
                 #:socket-stream
                 #:get-local-port)
-  (:import-from :clide/lib/jsonrpc
+  (:import-from :clide/base/jsonrpc
                 #:read-message
                 #:write-message
                 #:make-object
@@ -63,7 +63,7 @@
   (methods (make-hash-table :test #'equal) :type hash-table)
   (token "" :type string)
   (log-fn #'ignore-log :type function)
-  (lock (make-lock "clide-server"))
+  (lock (make-lock :name "clide-server"))
   (listener nil)
   (host nil)
   (port nil)
@@ -77,8 +77,8 @@
 from several threads, so every write holds WRITE-LOCK."
   socket
   stream
-  (write-lock (make-lock "clide-connection-write"))
-  (close-lock (make-lock "clide-connection-close"))
+  (write-lock (make-lock :name "clide-connection-write"))
+  (close-lock (make-lock :name "clide-connection-close"))
   (closed nil)
   (ready nil))
 

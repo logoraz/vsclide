@@ -1,7 +1,12 @@
 (defpackage :clide/tests/suite
   (:use :cl :5am)
-  (:export #:suite)
-  (:documentation "Root suite for all unit tests."))
+  (:export #:suite
+           #:base-suite
+           #:reader-suite
+           #:extension-suite
+           #:interface-suite)
+  (:documentation "Root suite for all unit tests, and one for each part of
+clide."))
 
 (in-package :clide/tests/suite)
 
@@ -10,3 +15,19 @@
 
 (def-suite suite
   :description "All unit tests.")
+
+(def-suite base-suite
+  :description "Tests for the core of clide."
+  :in suite)
+
+(def-suite reader-suite
+  :description "Tests for the reader arm."
+  :in suite)
+
+(def-suite extension-suite
+  :description "Tests for the extension arm."
+  :in suite)
+
+(def-suite interface-suite
+  :description "Tests for the top level: ide methods, REPLs and events."
+  :in suite)

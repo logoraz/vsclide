@@ -1,12 +1,12 @@
 (defpackage :clide
   (:use :cl)
-  (:import-from :clide/lib/parent
+  (:import-from :clide/parent
                 #:wait-for-parent-exit)
   (:import-from :clide/base/server
                 #:make-server
                 #:register-method
                 #:start-server)
-  (:import-from :clide/base/ide
+  (:import-from :clide/ide
                 #:register-ide-methods)
   (:import-from :clide/base/debugger
                 #:register-debugger-methods)
@@ -20,15 +20,17 @@
                 #:register-sticker-methods)
   (:import-from :clide/base/indentation
                 #:register-indentation-methods)
-  (:import-from :clide/base/document
+  (:import-from :clide/extension/indentation
+                #:register-user-indentation-methods)
+  (:import-from :clide/reader/document
                 #:register-document-methods)
-  (:import-from :clide/base/extension
+  (:import-from :clide/extension/config
                 #:register-config-methods)
-  (:import-from :clide/base/commands
+  (:import-from :clide/extension/command-methods
                 #:register-command-methods)
-  (:import-from :clide/base/events
+  (:import-from :clide/events
                 #:register-event-methods)
-  (:import-from :clide/base/vscode
+  (:import-from :clide/extension/vscode
                 #:install-requester)
   (:import-from :clide/startup
                 #:start-config)
@@ -59,6 +61,7 @@ things."
     (register-compiler-methods ide)
     (register-sticker-methods ide)
     (register-indentation-methods ide)
+    (register-user-indentation-methods ide)
     (register-command-methods ide)
     (register-event-methods ide))
   (install-requester server))

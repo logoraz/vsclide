@@ -1,8 +1,8 @@
 (defpackage :clide/startup
   (:use :cl)
-  (:import-from :clide/lib/extension
+  (:import-from :clide/extension/user
                 #:config-path)
-  (:import-from :clide/base/extension
+  (:import-from :clide/extension/config
                 #:reload-config
                 #:state-exists
                 #:state-problems

@@ -1,24 +1,19 @@
 (defpackage :clide/base/indentation
   (:use :cl)
-  (:import-from :bordeaux-threads
+  (:import-from :bordeaux-threads-2
                 #:make-lock
                 #:with-lock-held)
-  (:import-from :clide/lib/jsonrpc
+  (:import-from :clide/base/jsonrpc
                 #:make-object)
-  (:import-from :clide/lib/slynk-wire
+  (:import-from :clide/base/slynk-wire
                 #:sym
                 #:foreign-symbol-p
                 #:foreign-symbol-name)
-  (:import-from :clide/lib/indentation
-                #:list-indentations)
-  (:import-from :clide/base/server
-                #:register-method)
   (:import-from :clide/base/slynk-client
                 #:slynk-error
                 #:client-call)
-  (:import-from :clide/base/ide
+  (:import-from :clide/base/hub
                 #:ide
-                #:hub-server
                 #:require-client
                 #:require-module
                 #:register-ide-method
@@ -43,11 +38,6 @@
 ;;;   ide/indentation    load the contrib, and have slynk send the rules
 ;;;                      of every macro it knows now and, as more code is
 ;;;                      loaded, of the new ones; returns {loaded}
-;;;   config/indentation {}
-;;;                      -> {rules: [{name, spec}]}, the rules the user's
-;;;                      config sets with define-indentation, in the
-;;;                      order of the names, in the same format; they win
-;;;                      over those of the Lisp
 ;;;
 ;;; Notifications, sent to every client:
 ;;;
@@ -59,7 +49,7 @@
 (defparameter *chunk-size* 200
   "The most rules one notification carries.")
 
-(defvar *load-lock* (make-lock "clide-indentation")
+(defvar *load-lock* (make-lock :name "clide-indentation")
   "Held while the contrib is loaded, so it is loaded once.")
 
 
@@ -153,22 +143,9 @@ own table."
 
 ;;; Registration
 
-(defun user-rule-object (entry)
-  "Return the JSON object for ENTRY, a (NAME . SPEC) cons of the user's
-config."
-  (make-object "name" (car entry)
-               "spec" (spec-value (cdr entry))))
-
 (defun register-indentation-methods (hub)
-  "Register the indentation methods and event handler on HUB, a value of
+  "Register the indentation method and event handler on HUB, a value of
 REGISTER-IDE-METHODS."
   (register-event-handler hub :indentation-update #'handle-indentation-update)
   (register-ide-method hub "ide/indentation" #'start-indentation)
-  (register-method (hub-server hub) "config/indentation"
-                   (lambda (params)
-                     (declare (ignore params))
-                     (make-object
-                      "rules" (json-array
-                               (mapcar #'user-rule-object
-                                       (list-indentations))))))
   hub)

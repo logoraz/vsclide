@@ -1,8 +1,8 @@
 (defpackage :clide/base/location
   (:use :cl)
-  (:import-from :clide/lib/jsonrpc
+  (:import-from :clide/base/jsonrpc
                 #:make-object)
-  (:import-from :clide/base/ide
+  (:import-from :clide/base/hub
                 #:json-value)
   (:export #:location-object)
   (:documentation "Slynk source locations as JSON objects."))

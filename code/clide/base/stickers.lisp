@@ -1,19 +1,22 @@
 (defpackage :clide/base/stickers
   (:use :cl)
-  (:import-from :clide/lib/jsonrpc
+  (:import-from :bordeaux-threads-2
+                #:with-lock-held)
+  (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise
                 #:+invalid-params+)
-  (:import-from :clide/lib/slynk-wire
+  (:import-from :clide/base/slynk-wire
                 #:sym)
   (:import-from :clide/base/slynk-client
                 #:slynk-error
                 #:client-call
                 #:client-call-status)
-  (:import-from :clide/base/ide
+  (:import-from :clide/base/hub
                 #:ide
                 #:require-client
-                #:ensure-stickers
+                #:ide-load-lock
+                #:require-module
                 #:register-ide-method
                 #:required-string
                 #:required-integer
@@ -79,6 +82,63 @@ stickers contrib, for the ide methods."))
 ;;; A debugger that a sticker enters says so in the condition of
 ;;; ide/debug/open, as {sticker: {kind, id, ...}}, where kind is
 ;;; "before", "after" or "breakpoint".
+
+(defparameter *breakpoint-helper*
+  "(defun clide-image::break-here (id)
+  \"Enter the debugger just before the sticker ID, a breakpoint.\"
+  (let ((sticker (gethash id slynk-stickers::*stickers*)))
+    (when sticker
+      (slynk-stickers::invoke-debugger-for-sticker
+       sticker
+       (make-condition 'slynk-stickers::just-before-sticker
+                       :sticker sticker
+                       :debugger-extra-options
+                       (list (list :clide-breakpoint id)))))))"
+  "The source of the function the image calls at a breakpoint.  It is
+read after the stickers contrib is there, for its symbols.")
+
+(defun stickers-loaded-p (client)
+  "Return true when the stickers contrib and the breakpoint helper are
+in the image of CLIENT."
+  (client-call client
+               (list (sym "cl:and")
+                     (list (sym "cl:find-package") "SLYNK-STICKERS")
+                     (list (sym "cl:find-package") "CLIDE-IMAGE")
+                     (list (sym "cl:fboundp")
+                           (list (sym "cl:find-symbol") "BREAK-HERE"
+                                 "CLIDE-IMAGE"))
+                     t)))
+
+(defun ensure-stickers (ide client)
+  "Load slynk's stickers contrib into the server of CLIENT, with the
+function breakpoints call, unless they are there."
+  (with-lock-held ((ide-load-lock ide))
+    (unless (stickers-loaded-p client)
+      (dolist (module '("slynk/stickers" "slynk-stickers"))
+        (require-module client module)
+        (when (client-call client
+                           (list (sym "cl:and")
+                                 (list (sym "cl:find-package")
+                                       "SLYNK-STICKERS")
+                                 t))
+          (return)))
+      (handler-case
+          (progn
+            (client-call client
+                         (list (sym "cl:or")
+                               (list (sym "cl:find-package") "CLIDE-IMAGE")
+                               (list (sym "cl:make-package") "CLIDE-IMAGE"
+                                     :use (list (sym "quote")
+                                                (list "COMMON-LISP")))))
+            (client-call client
+                         (list (sym "cl:eval")
+                               (list (sym "cl:read-from-string")
+                                     *breakpoint-helper*))))
+        (slynk-error ()
+          (raise +slynk-failure+
+                 "Slynk could not load the stickers contrib."))))
+    (unless (stickers-loaded-p client)
+      (raise +slynk-failure+ "Slynk could not load the stickers contrib."))))
 
 (defun id-list (params name)
   "Return the list of integers the array NAME of PARAMS holds."

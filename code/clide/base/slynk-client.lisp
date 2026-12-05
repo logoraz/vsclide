@@ -1,6 +1,6 @@
 (defpackage :clide/base/slynk-client
   (:use :cl)
-  (:import-from :bordeaux-threads
+  (:import-from :bordeaux-threads-2
                 #:make-lock
                 #:make-thread
                 #:current-thread
@@ -14,7 +14,7 @@
                 #:socket-close
                 #:socket-shutdown
                 #:socket-stream)
-  (:import-from :clide/lib/slynk-wire
+  (:import-from :clide/base/slynk-wire
                 #:read-wire-message
                 #:write-wire-message
                 #:write-packet)
@@ -65,8 +65,8 @@
   "A connection to a slynk server."
   socket
   stream
-  (write-lock (make-lock "slynk-client-write"))
-  (lock (make-lock "slynk-client"))
+  (write-lock (make-lock :name "slynk-client-write"))
+  (lock (make-lock :name "slynk-client"))
   (pending (make-hash-table) :type hash-table)
   (channels (make-hash-table) :type hash-table)
   (next-id 1 :type integer)
@@ -123,7 +123,7 @@ The status is :OK with the result, :ABORT with the server's message,
 abort is how a request that left its thread, as a restart does,
 ends.  Signals SLYNK-ERROR when TIMEOUT seconds pass without a reply;
 a TIMEOUT of NIL waits for ever."
-  (let ((lock (make-lock "slynk-call"))
+  (let ((lock (make-lock :name "slynk-call"))
         (condition (make-condition-variable))
         (done nil)
         (status nil)

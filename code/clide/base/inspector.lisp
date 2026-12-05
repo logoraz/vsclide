@@ -1,14 +1,14 @@
 (defpackage :clide/base/inspector
   (:use :cl)
-  (:import-from :clide/lib/jsonrpc
+  (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise)
-  (:import-from :clide/lib/slynk-wire
+  (:import-from :clide/base/slynk-wire
                 #:sym)
   (:import-from :clide/base/slynk-client
                 #:slynk-error
                 #:client-call)
-  (:import-from :clide/base/ide
+  (:import-from :clide/base/hub
                 #:ide
                 #:require-client
                 #:find-repl

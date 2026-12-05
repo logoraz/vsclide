@@ -10,45 +10,69 @@
                "usocket"
                "com.inuoe.jzon"
                "eclector")
-  :components ((:module "lib"
-                :pathname "lib"
-                :components ((:file "ansi-color")
-                             (:file "jsonrpc")
-                             (:file "slynk-wire")
-                             (:file "parent")
-                             (:file "reader")
-                             (:file "lexicon")
-                             (:file "forms"  :depends-on ("lexicon"))
-                             (:file "commands")
-                             (:file "hooks")
-                             (:file "indentation")
-                             (:file "vscode")
-                             (:file "extension" :depends-on ("forms" "commands" "hooks" "indentation" "vscode"))
-                             (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
-               (:module "base"
-                :pathname "base"
-                :depends-on ("lib")
-                :components ((:file "server")
-                             (:file "slynk-client")
-                             (:file "hooks")
-                             (:file "ide"         :depends-on ("server" "slynk-client" "hooks"))
-                             (:file "location"    :depends-on ("ide"))
-                             (:file "compiler"    :depends-on ("ide" "location"))
-                             (:file "stickers"    :depends-on ("ide" "compiler" "inspector"))
-                             (:file "debugger"    :depends-on ("ide" "location" "stickers"))
-                             (:file "inspector"   :depends-on ("ide"))
-                             (:file "language"    :depends-on ("ide" "location"))
-                             (:file "indentation" :depends-on ("ide"))
-                             (:file "document"    :depends-on ("ide"))
-                             (:file "extension"   :depends-on ("ide"))
-                             (:file "commands"    :depends-on ("ide" "extension"))
-                             (:file "events"      :depends-on ("ide" "hooks"))
-                             (:file "vscode"      :depends-on ("server"))))
-               (:module "interface"
-                :pathname "./"
-                :depends-on ("lib" "base")
-                :components ((:file "startup")
-                             (:file "clide" :depends-on ("startup")))))
+  :components
+  ((:module "base"
+    :pathname "base"
+    :components ((:file "ansi-color")
+                 (:file "jsonrpc")
+                 (:file "slynk-wire")
+                 (:file "server"       :depends-on ("jsonrpc"))
+                 (:file "slynk-client" :depends-on ("slynk-wire"))
+                 (:file "hub"          :depends-on ("jsonrpc"
+                                                    "slynk-wire"
+                                                    "slynk-client"
+                                                    "server"))
+                 (:file "location"     :depends-on ("hub"))
+                 (:file "compiler"     :depends-on ("hub"
+                                                    "location"))
+                 (:file "inspector"    :depends-on ("hub"))
+                 (:file "stickers"     :depends-on ("hub"
+                                                    "compiler"
+                                                    "inspector"))
+                 (:file "debugger"     :depends-on ("hub"
+                                                    "location"
+                                                    "stickers"))
+                 (:file "language"     :depends-on ("hub"
+                                                    "location"))
+                 (:file "indentation"  :depends-on ("hub"))))
+   (:module "reader"
+    :pathname "reader"
+    :depends-on ("base")
+    :components ((:file "reader")
+                 (:file "lexicon")
+                 (:file "forms"    :depends-on ("lexicon"))
+                 (:file "tokens"   :depends-on ("reader"
+                                                "lexicon"
+                                                "forms"))
+                 (:file "document" :depends-on ("reader"
+                                                "tokens"))))
+   (:module "extension"
+    :pathname "extension"
+    :depends-on ("base" "reader")
+    :components ((:file "commands")
+                 (:file "hooks")
+                 (:file "indentation")
+                 (:file "vscode")
+                 (:file "user"            :depends-on ("commands"
+                                                       "hooks"
+                                                       "indentation"
+                                                       "vscode"))
+                 (:file "config"          :depends-on ("user"))
+                 (:file "command-methods" :depends-on ("commands"
+                                                       "user"))
+                 (:file "hook-runner"     :depends-on ("hooks"
+                                                       "user"))))
+   (:module "interface"
+    :pathname "./"
+    :depends-on ("base" "reader" "extension")
+    :components ((:file "parent")
+                 (:file "startup")
+                 (:file "ide")
+                 (:file "events")
+                 (:file "clide" :depends-on ("parent"
+                                             "startup"
+                                             "ide"
+                                             "events")))))
   :in-order-to ((test-op (test-op "clide/tests")))
   :build-operation "program-op"
   :build-pathname "../../out/clide"
@@ -68,12 +92,47 @@ on a loopback socket.")
   ((:module "tests"
     :components
     ((:file "suite")
-     (:file "lib"       :depends-on ("suite"))
-     (:file "base"      :depends-on ("suite"))
-     (:file "slynk"     :depends-on ("suite"))
-     (:file "interface" :depends-on ("suite")))))
+     (:module "harness"
+      :depends-on ("suite")
+      :components ((:file "unit")
+                   (:file "server")
+                   (:file "slynk")))
+     (:module "base"
+      :depends-on ("suite" "harness")
+      :components ((:file "jsonrpc")
+                   (:file "slynk-wire")
+                   (:file "server")
+                   (:file "server-calls")
+                   (:file "slynk-client")
+                   (:file "debugger")
+                   (:file "inspector")
+                   (:file "language")
+                   (:file "compiler")
+                   (:file "stickers")))
+     (:module "reader"
+      :depends-on ("suite" "harness")
+      :components ((:file "reader")
+                   (:file "tokens")
+                   (:file "forms")
+                   (:file "document")))
+     (:module "extension"
+      :depends-on ("suite" "harness")
+      :components ((:file "user")
+                   (:file "commands")
+                   (:file "command-methods")
+                   (:file "config")
+                   (:file "hooks")
+                   (:file "hook-runner")
+                   (:file "indentation")
+                   (:file "vscode")))
+     (:file "parent"    :depends-on ("suite"))
+     (:file "ide"       :depends-on ("suite" "harness"))
+     (:file "repl"      :depends-on ("suite" "harness"))
+     (:file "ide-hooks" :depends-on ("suite" "harness")))))
   :perform (test-op (o c)
-             (unwind-protect
-                  (symbol-call :fiveam :run!
-                               (find-symbol "SUITE" :clide/tests/suite))
-               (symbol-call :clide/tests/slynk :shutdown-slynk))))
+                    (unwind-protect
+                         (symbol-call :fiveam :run!
+                                      (find-symbol "SUITE"
+                                                   :clide/tests/suite))
+                      (symbol-call :clide/tests/harness/slynk
+                                   :shutdown-slynk))))
