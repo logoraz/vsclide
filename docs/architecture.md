@@ -74,7 +74,10 @@ data/syntax/  TextMate grammar, language configuration
 
 - `problems`: `{path, exists, problems: [{message, line}]}`, what
   loading the user's config found
-- `reload`: load the config again and return the same
+- `reload`: load the config, and the project's, again and return the same
+- `project {root}`: name the folder `root`, or none with null, as the
+  project; load its `.vsclide.lisp` and return the same; the reports
+  carry the project's own as `project`
 - `indentation`: `{rules: [{name, spec}]}`, the rules the user's config
   sets with `define-indentation`, in the order of their names, with
   `spec` in the format of `ide/indentation`
@@ -139,86 +142,44 @@ Rules:
 
 ## Extensibility
 
-Phase 1 shipped in 0.3.3, phases 2 and 3 are built, and the rest is
-planned for 0.4.0. The aim is what Emacs and SLY give a user: their own
-Lisp, run inside the IDE, to change how it behaves.
+Your own Lisp, run inside the IDE, as in Emacs and SLY. Shipped in 0.4.0.
 
-- User code lives in `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`
-  is honored, and `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` names
-  another file), loaded by clide at startup
-- A project may add a `.vsclide.lisp` that loads after it, only in a
-  trusted workspace, as it would run code from whatever repository is
-  opened
-- It loads in its own package, each form under `handler-case`; an error
-  is reported to VS Code as a problem and never stops clide
-- Each extension macro expands to a table entry, as `define-forms` does,
-  so the reader arm evaluates nothing and the walker still knows no names
-- Extension points:
-  - `define-forms`, the lexicon, which exists as data already
-  - `define-indentation`, a rule for how calls to one operator are
-    indented, as `(define-indentation with-locutus (4 &body))`; jekyl
-    puts these over the rules of the image and over its own table, and
-    they need no connection
-  - `define-command`, which reads like a `defun` and expands to a
-    `command` class and a method on the generic `run-command`, so a user
-    can also write `:before`, `:after` and `:around` methods
-  - `define-hook`, run on connect, disconnect, save or eval results, from
-    the editor commands and the REPL;
-    each is an event class, so a hook on `event` hears them all, and one
-    that fails never stops the others
-  - calls into VS Code: `show-message`, `ask-input`, `ask-choice`,
-    `ask-confirm`, `editor-file`, `editor-selection`, `editor-text`,
-    `insert-text`, `replace-selection` and `replace-text`, plain
-    functions for commands and hooks alike, as there is one editor
-- VS Code declares commands in `package.json`, so Lisp commands run from
-  one "VSCLIDE: Run Command" picker, not as palette entries of their own
+- **Config:** `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`, or
+  `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` overrides), loaded by
+  clide at startup in the `clide-user` package
+- **Project:** a `.vsclide.lisp` in the workspace folder loads after it,
+  only in a trusted workspace, as it is code from whatever was opened
+- **Safe:** each form runs alone; a failure is a problem in VS Code,
+  never a crash; `VSCLIDE: Reload Config` loads both again
+- **Data, not evaluation:** each macro expands to a table entry, so the
+  reader arm evaluates nothing
 
-The order of the work within 0.4.0:
+| Macro | Does |
+| --- | --- |
+| `define-forms` | teach the highlighter your macros |
+| `define-indentation` | indent calls to an operator your way |
+| `define-command` | a `run-command` method; listed in "VSCLIDE: Run Command" |
+| `define-hook` | run on connect, disconnect, save or eval |
 
-1. The scaffold of the config file: the `clide-user` package, a loader
-   that runs each form alone and reports failures as problems, and
-   `define-forms`; `VSCLIDE: Reload Config` loads it again
-   1b. `define-indentation`, over the image's rules (built)
-2. `define-command` and the picker (built)
-3. `define-hook` (built)
-4. Calls into VS Code (built), last, as it needed a stable API in jekyl
-   and decisions on what user code may do to the editor: all of it, and
-   the same for hooks as for commands
+- **Commands:** CLOS; `:before`, `:after` and `:around` methods work
+- **Hooks:** events are classes, so a hook on `event` hears them all;
+  each hook fails alone
+- **Indentation:** user rules beat the image's, which beat jekyl's table;
+  no connection needed
+- **The editor:** `show-message`, `ask-input`, `ask-choice`,
+  `ask-confirm`, `editor-file`, `editor-selection`, `editor-text`,
+  `insert-text`, `replace-selection`, `replace-text`; one undo step per
+  edit; commands and hooks alike
+- **How:** clide sends requests to jekyl (`ui/*`, `editor/*`) and waits
+  for the reply; prompts time out to NIL after 5 minutes
 
-Where it lives in clide:
+Where: `lib/` holds the macros and tables (`extension`, `forms`,
+`commands`, `hooks`, `indentation`, `vscode`); `base/` serves them
+(`extension`, `commands`, `hooks`, `events`, `vscode`); jekyl has
+`interface/config.ts`, `user-commands.ts`, `editor-events.ts` and
+`editor-calls.ts`.
 
-- `lib/extension.lisp`: the `clide-user` package and where the config
-  is; `define-forms` stays in `forms.lisp`
-- `lib/indentation.lisp`: `define-indentation` and the table of rules
-- `lib/vscode.lisp`: the functions that ask VS Code things, and the
-  conditions they signal
-- `lib/hooks.lisp`: the event classes, the `hook` class, `define-hook`
-  and the table of hooks
-- `lib/commands.lisp`: the `command` class, the `run-command` generic,
-  `define-command` and the table of commands
-- `base/extension.lisp`: loads the config file safely, reports errors
-  as problems and serves `config/*`
-- `base/vscode.lisp`: connects those functions to the server, whose
-  `request-client` sends a request to the editor and waits for the reply
-- `base/indentation.lisp`: also serves `config/indentation`, the rules
-  of the table
-- `base/commands.lisp`: serves `commands/*`, running a command with its
-  output on standard error and its errors as a JSON-RPC error
-- `base/hooks.lisp`: fires the hooks that want an event, in a thread of
-  their own; `ide.lisp` fires connect, disconnect and eval events
-- `base/events.lisp`: serves `events/*`, what the editor tells clide
-- `startup.lisp`: the start routine `main` calls to load the config
-  file; top-level files are the interface module
-- jekyl, `interface/config.ts`: shows the problems in the Problems panel
-  and as a warning, and runs `VSCLIDE: Reload Config`
-- jekyl, `interface/user-commands.ts`: the picker of `VSCLIDE: Run
-  Command`, which runs the command on the active connection and shows
-  the string it returns
-- jekyl, `interface/editor-events.ts`: tells clide that a file was
-  saved
-
-Porting clide to run on egcl as well as SBCL is separate and comes before
-1.0; it does not hold up these stages.
+Planned: porting clide to egcl, before 1.0.
 
 ## Packaging
 

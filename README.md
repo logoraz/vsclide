@@ -2,11 +2,11 @@
 
 A full-powered, Extensible Common Lisp IDE for VS Code,
 comes with its own Common Lisp reader (via Eclector) and
-the mighty power of the Lisp image via Slynk if you so choose. 
-Brings the Emacs Sly experience to VS Code.
+the mighty power of the Lisp image via Slynk if you so choose.
+The goal is to bring the Emacs Sly experience to VS Code and
+to get up and started with minimal setup!
 
-
-> **Status:** early development, version 0.3.2 is now available
+> **Status:** early development, version 0.4.0 is now available
 > on the VS Code Extension Marketplace and the Open VSX Registry.
 
 <p align="center">
@@ -54,27 +54,31 @@ Brings the Emacs Sly experience to VS Code.
 
 ## Extensibility
 
-Planned for 0.4.0. Emacs users shape their editor in Lisp, and so can
-you here: an init file, `~/.config/vsclide/config.lisp`, that clide loads
-in its own package. Errors in it show up as problems and never stop the
-IDE.
+Emacs users shape their editor in Lisp, and so can you. Write
+`~/.config/vsclide/config.lisp`; clide loads it in its own package, and
+an error in it shows up as a problem and never stops the IDE. A
+`.vsclide.lisp` in a project folder loads after it, in trusted
+workspaces only.
 
 - **Forms and indentation:** teach the highlighter and indenter your own
   macros with one line
-- **Commands:** Lisp functions that appear in the command palette
-- **Hooks:** run your code on connect, save or evaluation
-- **The editor:** show messages, edit text and prompt from Lisp
-
-A sketch; the API is not final:
+- **Commands:** Lisp functions in the "VSCLIDE: Run Command" picker
+- **Hooks:** run your code on connect, disconnect, save or evaluation
+- **The editor:** show messages, prompt, and read or edit the text
 
 ```lisp
 ;; Highlight and indent a macro of your own like the standard ones.
 (define-forms :definer '("defroute") :kind :function :shape :lambda-list)
+(define-indentation with-locutus (4 &body))
 
-;; Run code each time a Lisp connects.
-(define-hook :connect (connection)
-  "Announce the connection."
-  (notify "Connected to ~a." (connection-name connection)))
+;; A command for the picker: upcase the selection.
+(define-command locutus-shout ()
+  "Upcase the selection."
+  (replace-selection (string-upcase (editor-selection))))
+
+;; A hook: say what was saved.
+(define-hook locutus-on-save save-event (event)
+  (show-message (format nil "Saved ~a" (event-path event))))
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the design.

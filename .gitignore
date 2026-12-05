@@ -23,3 +23,6 @@ ocicl.csv
 # Editor and OS cruft
 *~
 .DS_Store
+
+# Notes
+docs/todo

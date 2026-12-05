@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-05)
 
+- Load a project's `.vsclide.lisp` after the user config, in trusted
+  workspaces only; its problems show like the user config's.
 - Add `define-command` to the user config: a command reads like a
   `defun`, and the "VSCLIDE: Run Command" picker lists and runs them.
 - Add `define-hook`: run code on connect, disconnect, save and eval,
