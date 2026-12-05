@@ -266,8 +266,9 @@ Replying keeps the server thread from waiting for ever."
 ;;; Lifecycle
 
 (defun finish-client (client reason)
-  "Mark CLIENT closed, release its socket and fail waiting calls with
-REASON, a string.  Safe to call more than once."
+  "Mark CLIENT closed, shut its socket down and fail waiting calls with
+REASON, a string.  The reader thread closes the socket when it ends.
+Safe to call more than once."
   (let ((callbacks '())
         (first-time nil))
     (with-lock-held ((client-lock client))
@@ -279,12 +280,13 @@ REASON, a string.  Safe to call more than once."
                    (push callback callbacks))
                  (client-pending client))
         (clrhash (client-pending client))))
-    ;; Shutting down first wakes a reader blocked on the socket; a bare
-    ;; close does not.  Do it once only: a second shutdown could hit
-    ;; another socket that has reused the descriptor.
+    ;; Shutting down wakes a reader blocked on the socket; a bare close
+    ;; does not, and a close right after the shutdown can leave the
+    ;; reader blocked for ever, so the reader closes the socket itself.
+    ;; Do it once only: a second shutdown could hit another socket that
+    ;; has reused the descriptor.
     (when first-time
-      (ignore-errors (socket-shutdown (client-socket client) :io))
-      (ignore-errors (socket-close (client-socket client))))
+      (ignore-errors (socket-shutdown (client-socket client) :io)))
     (dolist (callback callbacks)
       (ignore-errors (funcall callback :closed reason)))
     (when (and first-time (client-event-fn client))
@@ -306,7 +308,8 @@ REASON, a string.  Safe to call more than once."
            (error (condition)
              (unless (client-closed client)
                (setf reason (princ-to-string condition)))))
-      (finish-client client reason))))
+      (finish-client client reason)
+      (ignore-errors (socket-close (client-socket client))))))
 
 (defun slynk-secret ()
   "Return the first line of ~/.sly-secret, or NIL when there is none.
