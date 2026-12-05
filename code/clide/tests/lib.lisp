@@ -47,6 +47,10 @@
                 #:hook-name
                 #:find-hook
                 #:hooks-for)
+  (:import-from :clide/lib/indentation
+                #:find-indentation
+                #:list-indentations
+                #:register-indentation)
   (:import-from :clide/lib/commands
                 #:command-description
                 #:find-command
@@ -745,6 +749,37 @@ replaces the command."
                    (push :after clide/tests/lib::*ran*))")
   (is (eql 7 (run-command (find-command "locutus-wrapped") nil)))
   (is (equal '(:after) *ran*)))
+
+
+;;; Indentation
+
+(test define-indentation-sets-a-rule-by-lower-case-name
+  "The name is lower case and without a package prefix, the spec is not
+evaluated, and defining a name again replaces the rule."
+  (eval-in-user "(define-indentation Locutus-With (4 &body))")
+  (is (equal '(4 &body) (find-indentation "locutus-with")))
+  (is (equal '(4 &body) (find-indentation "cl-user:locutus-with")))
+  (eval-in-user "(define-indentation locutus-with (no-such-function 1))")
+  (is (equal '(clide-user::no-such-function 1)
+             (find-indentation "LOCUTUS-WITH"))))
+
+(test indentation-rules-are-listed-in-order
+  "The list holds (NAME . SPEC) in the order of the names."
+  (register-indentation "locutus-b" 1)
+  (register-indentation "locutus-a" nil)
+  (let ((mine (remove-if-not (lambda (entry)
+                               (member (car entry)
+                                       '("locutus-a" "locutus-b")
+                                       :test #'string=))
+                             (list-indentations))))
+    (is (equal '(("locutus-a") ("locutus-b" . 1)) mine))))
+
+(test an-indentation-spec-must-be-a-spec
+  "A spec that is neither atoms nor a proper list of them is refused,
+and refused rules are not kept."
+  (signals error (register-indentation "locutus-bad" (cons 1 2)))
+  (signals error (register-indentation "locutus-bad" (list (make-hash-table))))
+  (is (null (find-indentation "locutus-bad"))))
 
 
 ;;; Hooks

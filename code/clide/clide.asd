@@ -21,7 +21,8 @@
                              (:file "forms"  :depends-on ("lexicon"))
                              (:file "commands")
                              (:file "hooks")
-                             (:file "extension" :depends-on ("forms" "commands" "hooks"))
+                             (:file "indentation")
+                             (:file "extension" :depends-on ("forms" "commands" "hooks" "indentation"))
                              (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"

@@ -190,13 +190,45 @@ export function toLiveRules(value: unknown): LiveRule[] {
   return rules;
 }
 
+/** A rule the user's config sets, by the lower case name. */
+export interface UserRule {
+  name: string;
+  spec: Spec;
+}
+
 /**
- * The rules in force: what the running Lisp has told us, over the
- * standard table. The Lisp knows only symbols outside COMMON-LISP and
- * only those that are loaded, so a user's macros gain their rules when
- * their file is loaded and the table is refreshed.
+ * Return the rules in VALUE, the result of config/indentation, an
+ * object with an array of {name, spec}; entries that are malformed are
+ * dropped, and undefined is returned when VALUE holds no array.
+ */
+export function parseUserRules(value: unknown): UserRule[] | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { rules } = value as Record<string, unknown>;
+  if (!Array.isArray(rules)) return undefined;
+  const parsed: UserRule[] = [];
+  for (const entry of rules) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { name, spec } = entry as Record<string, unknown>;
+    const converted = toSpec(spec);
+    if (typeof name !== "string" || name === "" || converted === undefined) {
+      continue;
+    }
+    parsed.push({ name: ruleName(name), spec: converted });
+  }
+  return parsed;
+}
+
+/**
+ * The rules in force: what the user's config sets, over what the
+ * running Lisp has told us, over the standard table. The Lisp knows
+ * only symbols outside COMMON-LISP and only those that are loaded, so a
+ * user's macros gain their rules when their file is loaded and the
+ * table is refreshed; the config's rules need neither.
  */
 export class IndentRules {
+  /** What the user's config sets, for every connection. */
+  private user = new Map<string, Spec>();
+
   /** What each connection's Lisp has said, by connection id. */
   private readonly lives = new Map<number, Map<string, LiveRule[]>>();
   private selected = 0;
@@ -222,6 +254,14 @@ export class IndentRules {
   constructor(
     private readonly current: () => string | undefined = () => undefined,
   ) {}
+
+  /**
+   * Take RULES as everything the user's config sets, in place of what
+   * it set before.
+   */
+  setUser(rules: UserRule[]): void {
+    this.user = new Map(rules.map((rule) => [rule.name, rule.spec]));
+  }
 
   /**
    * Use the rules of connection ID from now on; undefined selects none,
@@ -272,12 +312,14 @@ export class IndentRules {
 
   /**
    * Return the spec for the operator WRITTEN, or undefined when none is
-   * known. The Lisp's word wins over the table; when it names several
-   * rules, the one for the current package, else the most widely
-   * visible one.
+   * known. The user's config wins over the Lisp, and the Lisp's word
+   * over the table; when the Lisp names several rules, the one for the
+   * current package, else the most widely visible one.
    */
   lookup(written: string): Spec | undefined {
     const name = ruleName(written);
+    const set = this.user.get(name);
+    if (set !== undefined) return set;
     const known = this.live.get(name);
     if (known && known.length > 0) return this.choose(known);
     return STANDARD.get(name);

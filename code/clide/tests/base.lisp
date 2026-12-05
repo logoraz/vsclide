@@ -41,6 +41,8 @@
                 #:register-ide-methods)
   (:import-from :clide/base/events
                 #:register-event-methods)
+  (:import-from :clide/base/indentation
+                #:register-indentation-methods)
   (:import-from :clide/base/commands
                 #:+command-failed+
                 #:register-command-methods)
@@ -394,6 +396,41 @@ returns the string it gave."
                                   (gethash "message"
                                            (gethash "error" reply)))))
                     (is (eql -32602 (error-code (run-it 6 "locutus-missing")))))
+               (socket-close socket)))
+        (stop-server server)))))
+
+
+;;; Indentation
+
+(test config-indentation-lists-the-rules-of-the-user
+  "config/indentation returns the rules of the config, with the spec as
+JSON."
+  (define-in-user "(define-indentation locutus-with (4 &body))")
+  (define-in-user "(define-indentation locutus-plain nil)")
+  (let* ((server (make-server :token (token)))
+         (hub (register-ide-methods server)))
+    (register-indentation-methods hub)
+    (let ((port (start-server server)))
+      (unwind-protect
+           (multiple-value-bind (socket stream) (connect port)
+             (unwind-protect
+                  (progn
+                    (initialize stream (token))
+                    (let* ((rules (gethash
+                                   "rules"
+                                   (gethash "result"
+                                            (call stream 2
+                                                  "config/indentation"))))
+                           (with (find "locutus-with" rules
+                                       :key (lambda (rule)
+                                              (gethash "name" rule))
+                                       :test #'string=))
+                           (plain (find "locutus-plain" rules
+                                        :key (lambda (rule)
+                                               (gethash "name" rule))
+                                        :test #'string=)))
+                      (is (equalp #(4 "&body") (gethash "spec" with)))
+                      (is (eq 'null (gethash "spec" plain)))))
                (socket-close socket)))
         (stop-server server)))))
 

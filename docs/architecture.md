@@ -75,6 +75,9 @@ data/syntax/  TextMate grammar, language configuration
 - `problems`: `{path, exists, problems: [{message, line}]}`, what
   loading the user's config found
 - `reload`: load the config again and return the same
+- `indentation`: `{rules: [{name, spec}]}`, the rules the user's config
+  sets with `define-indentation`, in the order of their names, with
+  `spec` in the format of `ide/indentation`
 
 ### `commands/*` (needs no image)
 
@@ -134,8 +137,11 @@ Lisp, run inside the IDE, to change how it behaves.
 - Each extension macro expands to a table entry, as `define-forms` does,
   so the reader arm evaluates nothing and the walker still knows no names
 - Extension points:
-  - `define-forms`, the lexicon and indentation rules, which exist as
-    data already
+  - `define-forms`, the lexicon, which exists as data already
+  - `define-indentation`, a rule for how calls to one operator are
+    indented, as `(define-indentation with-locutus (4 &body))`; jekyl
+    puts these over the rules of the image and over its own table, and
+    they need no connection
   - `define-command`, which reads like a `defun` and expands to a
     `command` class and a method on the generic `run-command`, so a user
     can also write `:before`, `:after` and `:around` methods
@@ -152,7 +158,7 @@ The order of the work within 0.4.0:
 1. The scaffold of the config file: the `clide-user` package, a loader
    that runs each form alone and reports failures as problems, and
    `define-forms`; `VSCLIDE: Reload Config` loads it again
-   1b. Indentation rules, and how they merge with the image's
+   1b. `define-indentation`, over the image's rules (built)
 2. `define-command` and the picker (built)
 3. `define-hook` (built)
 4. Calls back into VS Code, last, as it needs a stable API in jekyl and
@@ -162,12 +168,15 @@ Where it lives in clide:
 
 - `lib/extension.lisp`: the `clide-user` package and where the config
   is; `define-forms` stays in `forms.lisp`
+- `lib/indentation.lisp`: `define-indentation` and the table of rules
 - `lib/hooks.lisp`: the event classes, the `hook` class, `define-hook`
   and the table of hooks
 - `lib/commands.lisp`: the `command` class, the `run-command` generic,
   `define-command` and the table of commands
 - `base/extension.lisp`: loads the config file safely, reports errors
   as problems and serves `config/*`
+- `base/indentation.lisp`: also serves `config/indentation`, the rules
+  of the table
 - `base/commands.lisp`: serves `commands/*`, running a command with its
   output on standard error and its errors as a JSON-RPC error
 - `base/hooks.lisp`: fires the hooks that want an event, in a thread of

@@ -21,6 +21,8 @@
                 #:event-value
                 #:event-output
                 #:define-hook)
+  (:import-from :clide/lib/indentation
+                #:define-indentation)
   (:export #:define-forms
            #:command
            #:run-command
@@ -38,7 +40,8 @@
            #:event-ok
            #:event-value
            #:event-output
-           #:define-hook)
+           #:define-hook
+           #:define-indentation)
   (:documentation "The package the user's config.lisp is read in.  It
 uses only what a config may call, so what it exports is the interface
 the user has."))

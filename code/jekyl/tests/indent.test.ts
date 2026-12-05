@@ -2,7 +2,11 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { parseNotification } from "../base/ide";
 import { indentLine, indentRegion } from "../lib/indent";
-import { IndentRules, toLiveRules } from "../lib/indent-rules";
+import {
+  IndentRules,
+  parseUserRules,
+  toLiveRules,
+} from "../lib/indent-rules";
 
 /**
  * Return TEXT with every line moved to the indentation the rules give
@@ -343,4 +347,45 @@ test("keyword pairs of a system line up and nest", () => {
                 :components ((:file "x")
                              (:file "y")))
                (:file "z")))`);
+});
+
+test("the rules of the user's config win over the Lisp and the table", () => {
+  const rules = new IndentRules();
+  rules.update(toLiveRules([{ name: "with-widget", spec: 1, packages: [] }]));
+  rules.setUser([
+    { name: "with-widget", spec: 3 },
+    { name: "when", spec: [4, "&body"] },
+  ]);
+  assert.equal(rules.lookup("with-widget"), 3);
+  assert.deepEqual(rules.lookup("cl:WHEN"), [4, "&body"]);
+  assert.equal(rules.lookup("unless"), 1);
+});
+
+test("the config's rules need no connection and are replaced whole", () => {
+  const rules = new IndentRules();
+  rules.select(undefined);
+  rules.setUser([{ name: "with-locutus", spec: 2 }]);
+  assert.equal(rules.lookup("with-locutus"), 2);
+  rules.setUser([]);
+  assert.equal(rules.lookup("with-locutus"), undefined);
+});
+
+test("config/indentation is read into rules, dropping bad entries", () => {
+  assert.deepEqual(
+    parseUserRules({
+      rules: [
+        { name: "With-Locutus", spec: [4, "&BODY"] },
+        { name: "plain", spec: null },
+        { name: "", spec: 1 },
+        { name: "no-spec", spec: { not: "a spec" } },
+        7,
+      ],
+    }),
+    [
+      { name: "with-locutus", spec: [4, "&body"] },
+      { name: "plain", spec: null },
+    ],
+  );
+  assert.equal(parseUserRules({ rules: "no" }), undefined);
+  assert.equal(parseUserRules(null), undefined);
 });

@@ -40,6 +40,10 @@ export class Indentation
     return [
       new vscode.Disposable(
         this.ide.onEvent((event) => {
+          if (event.type === "configLoaded") {
+            void this.loadUserRules();
+            return;
+          }
           if (event.type === "connected") {
             this.rules.clear(event.connectionId);
             this.ide
@@ -61,6 +65,12 @@ export class Indentation
         this.newline(),
       ),
     ];
+  }
+
+  /** Take the rules the user's config sets, as clide has them now. */
+  private async loadUserRules(): Promise<void> {
+    const rules = await this.ide.userIndentation();
+    if (rules) this.rules.setUser(rules);
   }
 
   provideDocumentRangeFormattingEdits(

@@ -31,7 +31,12 @@ import {
 } from "../lib/commands";
 import { ConfigReport, parseConfigReport } from "../lib/config";
 import { ReaderToken, parseTokens } from "../lib/tokens";
-import { LiveRule, toLiveRules } from "../lib/indent-rules";
+import {
+  LiveRule,
+  UserRule,
+  parseUserRules,
+  toLiveRules,
+} from "../lib/indent-rules";
 import { LaunchOptions, LispProcess, startSlynk } from "./process";
 import {
   Playhead,
@@ -119,7 +124,8 @@ export type ConnectionEvent =
 export type IdeEvent =
   | (ConnectionEvent & { connectionId: number })
   | { type: "active"; connectionId: number | undefined }
-  | { type: "loaded"; connectionId: number };
+  | { type: "loaded"; connectionId: number }
+  | { type: "configLoaded" };
 
 type Params = Record<string, unknown>;
 
@@ -937,11 +943,28 @@ export class Ide {
   async configReport(reload = false): Promise<ConfigReport | undefined> {
     if (!this.session.running) return undefined;
     try {
-      return parseConfigReport(
+      const report = parseConfigReport(
         await this.session.request(
           reload ? "config/reload" : "config/problems",
           {},
         ),
+      );
+      if (report) this.emit({ type: "configLoaded" });
+      return report;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * The indentation rules the user's config sets, or undefined while
+   * clide is not running, and when it cannot answer.
+   */
+  async userIndentation(): Promise<UserRule[] | undefined> {
+    if (!this.session.running) return undefined;
+    try {
+      return parseUserRules(
+        await this.session.request("config/indentation", {}),
       );
     } catch {
       return undefined;
