@@ -20,6 +20,7 @@ export const ErrorCode = {
   Unauthorized: -32001,
   NotConnected: -32002,
   SlynkFailure: -32003,
+  NoEditor: -32010,
 } as const;
 
 /** An error reply from clide. */
@@ -85,6 +86,16 @@ interface Pending {
 export type NotificationListener = (method: string, params: unknown) => void;
 
 /**
+ * Answers a request clide makes of the editor: resolves with the
+ * result, or rejects, with an RpcError to choose the code of the error
+ * reply.
+ */
+export type RequestHandler = (
+  method: string,
+  params: unknown,
+) => Promise<unknown> | unknown;
+
+/**
  * JSON-RPC client over one loopback connection to clide.
  * Requests resolve with the reply's result or reject with RpcError.
  * Notifications from clide go to the listeners added with
@@ -98,6 +109,7 @@ export class RpcClient {
   private pending = new Map<number, Pending>();
   private buffer: Buffer = Buffer.alloc(0);
   private listeners = new Set<NotificationListener>();
+  private requestHandler: RequestHandler | undefined;
 
   private constructor(private readonly socket: net.Socket) {
     this.closed = new Promise((resolve) => socket.once("close", resolve));
@@ -169,6 +181,15 @@ export class RpcClient {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Answer the requests clide makes of us with HANDLER; without one, or
+   * when it throws something that is not an RpcError, clide gets an
+   * error reply.
+   */
+  onRequest(handler: RequestHandler | undefined): void {
+    this.requestHandler = handler;
+  }
+
   /** Close the connection; outstanding requests are rejected. */
   close(): void {
     this.socket.destroy();
@@ -198,6 +219,10 @@ export class RpcClient {
       }
       return;
     }
+    if (typeof message.method === "string" && message.id !== undefined) {
+      void this.answer(message.id, message.method, message.params);
+      return;
+    }
     if (typeof message.id !== "number") return;
     const pending = this.pending.get(message.id);
     if (!pending) return;
@@ -213,6 +238,39 @@ export class RpcClient {
     } else {
       pending.resolve(message.result);
     }
+  }
+
+  /** Run the handler for a request of clide and send the reply. */
+  private async answer(
+    id: number | string | null,
+    method: string,
+    params: unknown,
+  ): Promise<void> {
+    let reply: object;
+    try {
+      if (!this.requestHandler) {
+        throw new RpcError(
+          ErrorCode.MethodNotFound,
+          `Unknown method: ${method}`,
+        );
+      }
+      const result = await this.requestHandler(method, params);
+      reply = { jsonrpc: "2.0", id, result: result ?? null };
+    } catch (error) {
+      const failure =
+        error instanceof RpcError
+          ? error
+          : new RpcError(
+              ErrorCode.InternalError,
+              error instanceof Error ? error.message : String(error),
+            );
+      reply = {
+        jsonrpc: "2.0",
+        id,
+        error: { code: failure.code, message: failure.message },
+      };
+    }
+    if (!this.socket.destroyed) this.socket.write(encodeMessage(reply));
   }
 
   private failAll(error: Error): void {

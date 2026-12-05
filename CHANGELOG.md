@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Add `define-command` to the user config: a command reads like a
+  `defun`, and the "VSCLIDE: Run Command" picker lists and runs them.
+- Add `define-hook`: run code on connect, disconnect, save and eval,
+  from the editor and from a REPL; a hook that fails never stops the
+  others.
+- Add `define-indentation`: set how calls to an operator are indented,
+  over the rules of the running Lisp and the standard table, with or
+  without a connection.
+- Let commands and hooks talk to VS Code: `show-message`, `ask-input`,
+  `ask-choice`, `ask-confirm`, `editor-file`, `editor-selection`,
+  `editor-text`, `insert-text`, `replace-selection` and `replace-text`.
+- Fix disconnecting from a Lisp taking two seconds at times, and the
+  reader thread of the connection staying blocked.
+
 ## 0.3.3 (2026-12-05)
 
 - Load a user config file, `~/.config/vsclide/config.lisp`, with

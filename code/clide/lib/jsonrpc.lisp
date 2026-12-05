@@ -23,6 +23,7 @@
            #:read-message
            #:write-message
            #:make-object
+           #:make-request
            #:make-notification
            #:make-response
            #:make-error-response
@@ -205,6 +206,14 @@ A NIL RESULT is sent as JSON null."
   (make-object "jsonrpc" "2.0"
                "id" id
                "result" (or result 'null)))
+
+(defun make-request (id method params)
+  "Return a JSON-RPC request object with ID for METHOD with PARAMS.
+Unlike a notification it is answered, by a response with the same id."
+  (make-object "jsonrpc" "2.0"
+               "id" id
+               "method" method
+               "params" (or params 'null)))
 
 (defun make-notification (method params)
   "Return a JSON-RPC notification object for METHOD with PARAMS.

@@ -5,6 +5,9 @@
                 #:make-thread
                 #:join-thread
                 #:current-thread
+                #:make-semaphore
+                #:signal-semaphore
+                #:wait-on-semaphore
                 #:with-lock-held)
   (:import-from :usocket
                 #:socket-listen
@@ -18,6 +21,7 @@
                 #:read-message
                 #:write-message
                 #:make-object
+                #:make-request
                 #:make-notification
                 #:make-response
                 #:make-error-response
@@ -28,6 +32,7 @@
                 #:jsonrpc-error-code
                 #:jsonrpc-error-message
                 #:jsonrpc-error-data
+                #:raise
                 #:+invalid-request+
                 #:+method-not-found+
                 #:+internal-error+
@@ -36,6 +41,9 @@
            #:server-port
            #:register-method
            #:broadcast
+           #:request-client
+           #:+client-unavailable+
+           #:+client-timeout+
            #:start-server
            #:stop-server)
   (:documentation "Loopback JSON-RPC server."))
@@ -60,7 +68,9 @@
   (host nil)
   (port nil)
   (accept-thread nil)
-  (connections '() :type list))
+  (connections '() :type list)
+  (calls (make-hash-table) :type hash-table)
+  (next-call 0 :type integer))
 
 (defstruct (connection (:constructor make-connection (socket stream)))
   "One client of the server.  Replies and notifications are written
@@ -71,6 +81,21 @@ from several threads, so every write holds WRITE-LOCK."
   (close-lock (make-lock "clide-connection-close"))
   (closed nil)
   (ready nil))
+
+;;; Calls to the client
+
+(defconstant +client-unavailable+ -32005
+  "There is no client to ask, or it went away before it answered.")
+
+(defconstant +client-timeout+ -32006
+  "The client did not answer in time.")
+
+(defstruct (call (:constructor make-call (connection)))
+  "A request waiting for the client's reply: the CONNECTION it was sent
+on, and the REPLY, a response object, once it has come."
+  connection
+  (semaphore (make-semaphore))
+  (reply nil))
 
 (defun make-server (&key token log-fn)
   "Return a new server that requires TOKEN in the initialize call.
@@ -197,15 +222,40 @@ A connection that has closed meanwhile is not an error."
     (error (condition)
       (server-log server "Could not reply: ~a" condition))))
 
+(defun reply-message-p (message)
+  "Return true when MESSAGE answers a request of ours: it has an id and
+a result or an error, and no method."
+  (and (hash-table-p message)
+       (null (gethash "method" message))
+       (nth-value 1 (gethash "id" message))
+       (or (nth-value 1 (gethash "result" message))
+           (nth-value 1 (gethash "error" message)))))
+
+(defun deliver-reply (server reply)
+  "Hand REPLY, a response object, to the thread that waits for it.  A
+reply nobody waits for, as after a timeout, is dropped."
+  (let ((call (with-lock-held ((server-lock server))
+                (let* ((id (gethash "id" reply))
+                       (call (gethash id (server-calls server))))
+                  (remhash id (server-calls server))
+                  call))))
+    (when call
+      (setf (call-reply call) reply)
+      (signal-semaphore (call-semaphore call)))))
+
 (defun serve-requests (server connection)
   "Read requests from CONNECTION until it closes.  Each request runs
 in its own thread, so a slow method does not hold up the next request
-and replies may arrive out of order; clients match them by id."
+and replies may arrive out of order; clients match them by id.  The
+replies of the client to requests of ours go to the threads waiting for
+them."
   (loop :for request := (read-message (connection-stream connection))
         :until (eq request :eof)
-        :do (let ((request request))
-              (make-thread (lambda () (answer server connection request))
-                           :name "clide-request"))))
+        :do (if (reply-message-p request)
+                (deliver-reply server request)
+                (let ((request request))
+                  (make-thread (lambda () (answer server connection request))
+                               :name "clide-request")))))
 
 (defun serve-connection (server connection)
   "Handshake, then answer requests on CONNECTION until it closes.
@@ -236,13 +286,29 @@ shutdown could hit another socket that has reused the descriptor."
       (ignore-errors (socket-shutdown (connection-socket connection) :io))
       (ignore-errors (socket-close (connection-socket connection))))))
 
+(defun fail-calls (server connection)
+  "Answer every call waiting on CONNECTION with an error, as the
+connection has closed and no reply will come."
+  (let ((calls (with-lock-held ((server-lock server))
+                 (loop :for id :being :the :hash-keys :of (server-calls server)
+                         :using (hash-value call)
+                       :when (eq (call-connection call) connection)
+                         :collect (progn (remhash id (server-calls server))
+                                         call)))))
+    (dolist (call calls)
+      (setf (call-reply call)
+            (make-error-response nil +client-unavailable+
+                                 "The editor went away."))
+      (signal-semaphore (call-semaphore call)))))
+
 (defun forget-connection (server connection)
   "Close CONNECTION and remove it from the registry."
   (setf (connection-ready connection) nil)
   (close-connection connection)
   (with-lock-held ((server-lock server))
     (setf (server-connections server)
-          (remove connection (server-connections server)))))
+          (remove connection (server-connections server))))
+  (fail-calls server connection))
 
 (defun spawn-connection (server socket)
   "Serve SOCKET in a new thread and record it in the registry.
@@ -268,6 +334,43 @@ skipped; its own thread notices the closed connection."
         (handler-case (send-message connection message)
           (error (condition)
             (server-log server "Could not notify: ~a" condition)))))))
+
+
+(defun request-client (server method params &key (timeout 30))
+  "Ask the client of SERVER, the one that has been connected the
+longest, to run METHOD with PARAMS and return its result, a JSON value.
+Wait up to TIMEOUT seconds.  Raise +CLIENT-UNAVAILABLE+ when there is no
+client or it goes away, +CLIENT-TIMEOUT+ when it does not answer in
+time, and the error the client answers with, as a JSONRPC-ERROR."
+  (let* ((connection (with-lock-held ((server-lock server))
+                       (find-if #'connection-ready
+                                (server-connections server)
+                                :from-end t)))
+         (call (and connection (make-call connection)))
+         (id (and call
+                  (with-lock-held ((server-lock server))
+                    (let ((id (incf (server-next-call server))))
+                      (setf (gethash id (server-calls server)) call)
+                      id)))))
+    (unless call
+      (raise +client-unavailable+ "No editor is connected."))
+    (handler-case (send-message connection (make-request id method params))
+      (error ()
+        (with-lock-held ((server-lock server))
+          (remhash id (server-calls server)))
+        (raise +client-unavailable+ "The editor cannot be reached.")))
+    (unless (wait-on-semaphore (call-semaphore call) :timeout timeout)
+      (with-lock-held ((server-lock server))
+        (remhash id (server-calls server)))
+      (raise +client-timeout+
+             (format nil "The editor did not answer ~a in ~a seconds."
+                     method timeout)))
+    (let* ((reply (call-reply call))
+           (failure (gethash "error" reply)))
+      (if failure
+          (raise (or (gethash "code" failure) +internal-error+)
+                 (or (gethash "message" failure) "The editor failed."))
+          (gethash "result" reply)))))
 
 
 ;;; Lifecycle

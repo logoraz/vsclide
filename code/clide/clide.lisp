@@ -28,6 +28,8 @@
                 #:register-command-methods)
   (:import-from :clide/base/events
                 #:register-event-methods)
+  (:import-from :clide/base/vscode
+                #:install-requester)
   (:import-from :clide/startup
                 #:start-config)
   (:export #:main)
@@ -42,7 +44,8 @@
   "Register the built-in methods on SERVER: ping, the ide/ methods and
 the debugger, inspector, language, compiler, sticker and indentation
 methods, the document methods, the config methods for CONFIG-PATH and
-the command and event methods."
+the command and event methods, and let the user's config ask VS Code
+things."
   (register-method server "ping"
                    (lambda (params)
                      (declare (ignore params))
@@ -57,7 +60,8 @@ the command and event methods."
     (register-sticker-methods ide)
     (register-indentation-methods ide)
     (register-command-methods ide)
-    (register-event-methods ide)))
+    (register-event-methods ide))
+  (install-requester server))
 
 (defun log-to-stderr (control &rest args)
   "Write a formatted log line to standard error.

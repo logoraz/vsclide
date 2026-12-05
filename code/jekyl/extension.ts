@@ -12,6 +12,7 @@ import { registerCommands } from "./interface/commands";
 import { CompletionProvider } from "./interface/completion";
 import { ConfigProblems } from "./interface/config";
 import { UserCommands } from "./interface/user-commands";
+import { EditorCalls } from "./interface/editor-calls";
 import { EditorEvents } from "./interface/editor-events";
 import { DebugPanel } from "./interface/debug-panel";
 import { DefinitionProvider } from "./interface/definition";
@@ -133,6 +134,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = new Diagnostics();
   const config = new ConfigProblems(ide, session);
   const userCommands = new UserCommands(ide);
+  const editorCalls = new EditorCalls(session);
   const editorEvents = new EditorEvents(ide);
   const stickers = new Stickers(ide, panel);
   const indentation = new Indentation(ide);
@@ -155,6 +157,7 @@ export function activate(context: vscode.ExtensionContext): void {
     new Keymap(),
     ...config.register(),
     ...userCommands.register(),
+    ...editorCalls.register(),
     ...editorEvents.register(),
     ...indentation.register(),
     ...highlighting.register(),

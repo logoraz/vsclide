@@ -86,6 +86,23 @@ data/syntax/  TextMate grammar, language configuration
 - `run {name, connectionId?}`: `{message}`, the string the command
   returned, else null; with no connection open it runs with none
 
+### Requests clide makes of the editor
+
+Unlike the rest, these go from clide to jekyl, which answers them; they
+serve the functions of the user's config that talk to VS Code. A
+request waits for its reply (30 s, and 5 minutes for a question), and a
+question that is cancelled, or not answered in time, is NIL.
+
+- `ui/message {text, level}`: info, warning or error; not waited for
+- `ui/input {prompt, default}`: a string, else null
+- `ui/choice {prompt, items}`: the index of the item, else null
+- `ui/confirm {text}`: true only for yes
+- `editor/state {field}`: `path`, `selection` or `text` of the active
+  editor; null when none is open
+- `editor/insert`, `editor/replaceSelection`, `editor/replaceAll`
+  `{text}`: change the active editor in one undoable step; fail when
+  none is open
+
 ### `events/*` (needs no image)
 
 - `saved {path, connectionId?}`: the editor saved the file; fires the
@@ -149,7 +166,10 @@ Lisp, run inside the IDE, to change how it behaves.
     the editor commands and the REPL;
     each is an event class, so a hook on `event` hears them all, and one
     that fails never stops the others
-  - calls back into VS Code (messages, edits, prompts)
+  - calls into VS Code: `show-message`, `ask-input`, `ask-choice`,
+    `ask-confirm`, `editor-file`, `editor-selection`, `editor-text`,
+    `insert-text`, `replace-selection` and `replace-text`, plain
+    functions for commands and hooks alike, as there is one editor
 - VS Code declares commands in `package.json`, so Lisp commands run from
   one "VSCLIDE: Run Command" picker, not as palette entries of their own
 
@@ -161,20 +181,25 @@ The order of the work within 0.4.0:
    1b. `define-indentation`, over the image's rules (built)
 2. `define-command` and the picker (built)
 3. `define-hook` (built)
-4. Calls back into VS Code, last, as it needs a stable API in jekyl and
-   decisions on what user code may do to the editor
+4. Calls into VS Code (built), last, as it needed a stable API in jekyl
+   and decisions on what user code may do to the editor: all of it, and
+   the same for hooks as for commands
 
 Where it lives in clide:
 
 - `lib/extension.lisp`: the `clide-user` package and where the config
   is; `define-forms` stays in `forms.lisp`
 - `lib/indentation.lisp`: `define-indentation` and the table of rules
+- `lib/vscode.lisp`: the functions that ask VS Code things, and the
+  conditions they signal
 - `lib/hooks.lisp`: the event classes, the `hook` class, `define-hook`
   and the table of hooks
 - `lib/commands.lisp`: the `command` class, the `run-command` generic,
   `define-command` and the table of commands
 - `base/extension.lisp`: loads the config file safely, reports errors
   as problems and serves `config/*`
+- `base/vscode.lisp`: connects those functions to the server, whose
+  `request-client` sends a request to the editor and waits for the reply
 - `base/indentation.lisp`: also serves `config/indentation`, the rules
   of the table
 - `base/commands.lisp`: serves `commands/*`, running a command with its

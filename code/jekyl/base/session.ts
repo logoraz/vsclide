@@ -1,5 +1,11 @@
 import { ClideProcess, LaunchOptions, startClide } from "./process";
-import { NotificationListener, RpcClient } from "../lib/jsonrpc";
+import {
+  ErrorCode,
+  NotificationListener,
+  RequestHandler,
+  RpcClient,
+  RpcError,
+} from "../lib/jsonrpc";
 
 /**
  * How long clide has to answer initialize once it has announced its
@@ -26,6 +32,7 @@ export class Session {
   private reason: string | undefined;
   private readonly stateListeners = new Set<StateListener>();
   private readonly notificationListeners = new Set<NotificationListener>();
+  private readonly requestHandlers = new Map<string, RequestHandler>();
   private readonly exitListeners = new Set<() => void>();
 
   /**
@@ -103,6 +110,19 @@ export class Session {
     return () => this.notificationListeners.delete(listener);
   }
 
+  /**
+   * Answer the requests clide makes under METHOD with HANDLER, across
+   * restarts. Returns a function that removes the handler.
+   */
+  onRequest(method: string, handler: RequestHandler): () => void {
+    this.requestHandlers.set(method, handler);
+    return () => {
+      if (this.requestHandlers.get(method) === handler) {
+        this.requestHandlers.delete(method);
+      }
+    };
+  }
+
   /** Call LISTENER when the clide process exits for any reason. */
   onExit(listener: () => void): () => void {
     this.exitListeners.add(listener);
@@ -134,6 +154,16 @@ export class Session {
       }
     });
     const client = await RpcClient.connect(clide.port);
+    client.onRequest((method, params) => {
+      const handler = this.requestHandlers.get(method);
+      if (!handler) {
+        throw new RpcError(
+          ErrorCode.MethodNotFound,
+          `Unknown method: ${method}`,
+        );
+      }
+      return handler(method, params);
+    });
     client.onNotification((method, params) => {
       this.notificationListeners.forEach((listener) =>
         listener(method, params),

@@ -23,6 +23,19 @@
                 #:define-hook)
   (:import-from :clide/lib/indentation
                 #:define-indentation)
+  (:import-from :clide/lib/vscode
+                #:vscode-error
+                #:vscode-timeout
+                #:show-message
+                #:ask-input
+                #:ask-choice
+                #:ask-confirm
+                #:editor-file
+                #:editor-selection
+                #:editor-text
+                #:insert-text
+                #:replace-selection
+                #:replace-text)
   (:export #:define-forms
            #:command
            #:run-command
@@ -41,7 +54,19 @@
            #:event-value
            #:event-output
            #:define-hook
-           #:define-indentation)
+           #:define-indentation
+           #:vscode-error
+           #:vscode-timeout
+           #:show-message
+           #:ask-input
+           #:ask-choice
+           #:ask-confirm
+           #:editor-file
+           #:editor-selection
+           #:editor-text
+           #:insert-text
+           #:replace-selection
+           #:replace-text)
   (:documentation "The package the user's config.lisp is read in.  It
 uses only what a config may call, so what it exports is the interface
 the user has."))

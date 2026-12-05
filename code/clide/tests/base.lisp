@@ -10,12 +10,19 @@
                 #:read-message
                 #:write-message
                 #:make-object
-                #:jsonrpc-error)
+                #:make-response
+                #:make-error-response
+                #:jsonrpc-error
+                #:jsonrpc-error-code
+                #:jsonrpc-error-message)
   (:import-from :clide/base/server
                 #:make-server
                 #:server-port
                 #:register-method
                 #:broadcast
+                #:request-client
+                #:+client-unavailable+
+                #:+client-timeout+
                 #:start-server
                 #:stop-server)
   (:import-from :clide/base/document
@@ -32,7 +39,15 @@
                 #:find-form
                 #:form-role)
   (:import-from :bordeaux-threads
+                #:make-thread
                 #:join-thread)
+  (:import-from :clide/base/vscode
+                #:install-requester)
+  (:import-from :clide/lib/vscode
+                #:show-message
+                #:ask-input
+                #:vscode-error
+                #:vscode-timeout)
   (:import-from :clide/lib/hooks
                 #:event)
   (:import-from :clide/base/hooks
@@ -398,6 +413,146 @@ returns the string it gave."
                     (is (eql -32602 (error-code (run-it 6 "locutus-missing")))))
                (socket-close socket)))
         (stop-server server)))))
+
+
+;;; Calls to the client
+
+(defun in-thread (function)
+  "Run FUNCTION in a thread and return the thread, which returns
+(:OK VALUE) or, when FUNCTION signals an error, (:ERROR CONDITION)."
+  (make-thread (lambda ()
+                 (handler-case (list :ok (funcall function))
+                   (error (condition) (list :error condition))))))
+
+(defmacro with-test-client ((server stream) &body body)
+  "Run BODY with SERVER, started, with ping, and with a client that has
+completed the handshake on STREAM, a binary stream."
+  (let ((port (gensym "PORT")) (socket (gensym "SOCKET")))
+    `(let* ((,server (let ((made (make-server :token (token))))
+                       (register-method made "ping"
+                                        (lambda (params)
+                                          (declare (ignore params))
+                                          "pong"))
+                       made))
+            (,port (start-server ,server)))
+       (unwind-protect
+            (multiple-value-bind (,socket ,stream) (connect ,port)
+              (unwind-protect
+                   (progn (initialize ,stream (token))
+                          (sleep 0.2)
+                          ,@body)
+                (socket-close ,socket)))
+         (stop-server ,server)))))
+
+(test request-client-asks-the-client-and-returns-its-result
+  "The client gets a request with an id, and the result it answers with
+is what the call returns."
+  (with-test-client (server stream)
+    (let ((thread (in-thread
+                   (lambda ()
+                     (request-client server "ui/message"
+                                     (make-object "text" "hello"))))))
+      (let ((message (read-message stream)))
+        (is (equal "ui/message" (gethash "method" message)))
+        (is (equal "hello" (gethash "text" (gethash "params" message))))
+        (write-message stream (make-response (gethash "id" message)
+                                             (make-object "done" t))))
+      (let ((outcome (join-thread thread)))
+        (is (eq :ok (first outcome)))
+        (is (eq t (gethash "done" (second outcome))))))))
+
+(test request-client-raises-what-the-client-answers-with-an-error
+  "An error reply is raised with its code and message."
+  (with-test-client (server stream)
+    (let ((thread (in-thread
+                   (lambda () (request-client server "editor/insert"
+                                              (make-object "text" "x"))))))
+      (let ((message (read-message stream)))
+        (write-message stream (make-error-response (gethash "id" message)
+                                                   -32010 "No editor.")))
+      (let ((outcome (join-thread thread)))
+        (is (eq :error (first outcome)))
+        (is (eql -32010 (jsonrpc-error-code (second outcome))))
+        (is (equal "No editor." (jsonrpc-error-message (second outcome))))))))
+
+(test request-client-times-out-and-drops-the-late-reply
+  "A client that does not answer in time raises +CLIENT-TIMEOUT+; its
+reply, when it comes, harms nothing."
+  (with-test-client (server stream)
+    (let ((thread (in-thread
+                   (lambda () (request-client server "ui/input" nil
+                                              :timeout 0.3)))))
+      (let ((message (read-message stream)))
+        (let ((outcome (join-thread thread)))
+          (is (eq :error (first outcome)))
+          (is (eql +client-timeout+ (jsonrpc-error-code (second outcome)))))
+        (write-message stream (make-response (gethash "id" message) "late")))
+      (is (equal "pong"
+                 (progn (write-message stream
+                                       (make-object "jsonrpc" "2.0" "id" 9
+                                                    "method" "ping"))
+                        (gethash "result" (read-message stream))))))))
+
+(test request-client-needs-a-client
+  "With no client connected the call raises +CLIENT-UNAVAILABLE+."
+  (let ((server (make-server :token (token))))
+    (handler-case (request-client server "ui/message" nil)
+      (jsonrpc-error (condition)
+        (is (eql +client-unavailable+ (jsonrpc-error-code condition))))
+      (:no-error (&rest values)
+        (declare (ignore values))
+        (fail "No error was raised.")))))
+
+(test request-client-fails-when-the-client-goes-away
+  "A call that waits for a client that closes is answered at once with
++CLIENT-UNAVAILABLE+, not at its timeout."
+  (let* ((server (make-server :token (token)))
+         (port (start-server server)))
+    (unwind-protect
+         (multiple-value-bind (socket stream) (connect port)
+           (initialize stream (token))
+           (sleep 0.2)
+           (let* ((start (get-internal-real-time))
+                  (thread (in-thread
+                           (lambda () (request-client server "ui/input" nil
+                                                      :timeout 20)))))
+             (read-message stream)
+             (socket-close socket)
+             (let ((outcome (join-thread thread)))
+               (is (eq :error (first outcome)))
+               (is (eql +client-unavailable+
+                        (jsonrpc-error-code (second outcome))))
+               (is (< (/ (- (get-internal-real-time) start)
+                         internal-time-units-per-second)
+                      10)))))
+      (stop-server server))))
+
+(test the-functions-of-the-config-reach-the-client
+  "show-message sends ui/message; ask-input is NIL when the user cancels
+and when no answer comes; an error of the editor is a VSCODE-ERROR."
+  (with-test-client (server stream)
+    (install-requester server)
+    (let ((thread (in-thread (lambda () (show-message "hi" :level :warning)))))
+      (let ((message (read-message stream))
+            (params nil))
+        (setf params (gethash "params" message))
+        (is (equal "ui/message" (gethash "method" message)))
+        (is (equal "hi" (gethash "text" params)))
+        (is (equal "warning" (gethash "level" params)))
+        (write-message stream (make-response (gethash "id" message) nil)))
+      (is (eq :ok (first (join-thread thread)))))
+    (let ((thread (in-thread (lambda () (ask-input "Name?")))))
+      (let ((message (read-message stream)))
+        (write-message stream (make-response (gethash "id" message) nil)))
+      (is (equal '(:ok nil) (join-thread thread))))
+    (let ((thread (in-thread (lambda () (show-message "x")))))
+      (let ((message (read-message stream)))
+        (write-message stream (make-error-response (gethash "id" message)
+                                                   -32010 "No editor.")))
+      (let ((outcome (join-thread thread)))
+        (is (eq :error (first outcome)))
+        (is (typep (second outcome) 'vscode-error))
+        (is (not (typep (second outcome) 'vscode-timeout)))))))
 
 
 ;;; Indentation

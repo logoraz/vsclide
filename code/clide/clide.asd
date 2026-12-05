@@ -22,7 +22,8 @@
                              (:file "commands")
                              (:file "hooks")
                              (:file "indentation")
-                             (:file "extension" :depends-on ("forms" "commands" "hooks" "indentation"))
+                             (:file "vscode")
+                             (:file "extension" :depends-on ("forms" "commands" "hooks" "indentation" "vscode"))
                              (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"
@@ -41,7 +42,8 @@
                              (:file "document"    :depends-on ("ide"))
                              (:file "extension"   :depends-on ("ide"))
                              (:file "commands"    :depends-on ("ide" "extension"))
-                             (:file "events"      :depends-on ("ide" "hooks"))))
+                             (:file "events"      :depends-on ("ide" "hooks"))
+                             (:file "vscode"      :depends-on ("server"))))
                (:module "interface"
                 :pathname "./"
                 :depends-on ("lib" "base")
