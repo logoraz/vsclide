@@ -957,6 +957,28 @@ export class Ide {
   }
 
   /**
+   * Name ROOT, a folder, as the project, or none when undefined, so that
+   * clide loads the .vsclide.lisp in it, and return what loading found.
+   * Only a workspace the user trusts is named, as the file is code.
+   * Returns undefined while clide is not running, and when it cannot
+   * answer.
+   */
+  async setProject(
+    root: string | undefined,
+  ): Promise<ConfigReport | undefined> {
+    if (!this.session.running) return undefined;
+    try {
+      const report = parseConfigReport(
+        await this.session.request("config/project", { root: root ?? null }),
+      );
+      if (report) this.emit({ type: "configLoaded" });
+      return report;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * The indentation rules the user's config sets, or undefined while
    * clide is not running, and when it cannot answer.
    */

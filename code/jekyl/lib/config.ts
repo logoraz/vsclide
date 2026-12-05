@@ -11,6 +11,8 @@ export interface ConfigReport {
   path: string | undefined;
   exists: boolean;
   problems: ConfigProblem[];
+  /** What loading the project's file found, when there is a project. */
+  project?: ConfigReport;
 }
 
 /**
@@ -20,9 +22,11 @@ export interface ConfigReport {
  */
 export function parseConfigReport(raw: unknown): ConfigReport | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
-  const { path, exists, problems } = raw as Record<string, unknown>;
+  const { path, exists, problems, project } = raw as Record<string, unknown>;
   const found = Array.isArray(problems) ? problems : [];
+  const projectReport = parseConfigReport(project);
   return {
+    ...(projectReport ? { project: projectReport } : {}),
     path: typeof path === "string" ? path : undefined,
     exists: exists === true,
     problems: found.flatMap((entry: unknown) => {
@@ -40,13 +44,16 @@ export function parseConfigReport(raw: unknown): ConfigReport | undefined {
 
 /**
  * Return one sentence about the problems of REPORT, naming the first,
- * or undefined when there are none.
+ * or undefined when there are none. NAME is the file the report is of.
  */
-export function configSummary(report: ConfigReport): string | undefined {
+export function configSummary(
+  report: ConfigReport,
+  name = "config.lisp",
+): string | undefined {
   const [first] = report.problems;
   if (!first) return undefined;
   const count = report.problems.length;
   const what = count === 1 ? "1 problem" : `${count} problems`;
   const where = `the first, on line ${first.line}: ${first.message}`;
-  return `VSCLIDE: config.lisp has ${what}; ${where}`;
+  return `VSCLIDE: ${name} has ${what}; ${where}`;
 }

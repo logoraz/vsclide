@@ -47,3 +47,38 @@ test("configSummary names the first problem, and is silent with none", () => {
   };
   assert.match(configSummary(two) ?? "", /2 problems; the first, on line 2/);
 });
+
+test("parseConfigReport reads the report of the project's file", () => {
+  const report = parseConfigReport({
+    path: "/home/locutus/.config/vsclide/config.lisp",
+    exists: true,
+    problems: [],
+    project: {
+      path: "/work/locutus/.vsclide.lisp",
+      exists: true,
+      problems: [{ message: "boom", line: 3 }],
+      project: null,
+    },
+  });
+  assert.deepEqual(report?.project, {
+    path: "/work/locutus/.vsclide.lisp",
+    exists: true,
+    problems: [{ message: "boom", line: 3 }],
+  });
+  assert.equal(
+    parseConfigReport({ problems: [], project: null })?.project,
+    undefined,
+  );
+});
+
+test("configSummary names the file the report is of", () => {
+  const report = {
+    path: "/work/locutus/.vsclide.lisp",
+    exists: true,
+    problems: [{ message: "boom", line: 3 }],
+  };
+  assert.equal(
+    configSummary(report, ".vsclide.lisp"),
+    "VSCLIDE: .vsclide.lisp has 1 problem; the first, on line 3: boom",
+  );
+});

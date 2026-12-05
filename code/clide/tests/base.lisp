@@ -32,9 +32,14 @@
                 #:state-path
                 #:state-exists
                 #:state-problems
+                #:set-project
+                #:reload-project
+                #:project-file
                 #:problem-message
                 #:problem-line
                 #:register-config-methods)
+  (:import-from :clide/lib/commands
+                #:find-command)
   (:import-from :clide/lib/forms
                 #:find-form
                 #:form-role)
@@ -356,6 +361,109 @@ it found."
                                              (call stream 3
                                                    "config/problems"))))
                         (is (= 1 (length (gethash "problems" result))))))
+                 (socket-close socket)))
+          (stop-server server))))))
+
+
+;;; Project config
+
+(defmacro with-project ((root) text &body body)
+  "Run BODY with ROOT a folder holding .vsclide.lisp with TEXT, or no
+file when TEXT is NIL.  What the compiler says is thrown away."
+  `(let* ((,root (namestring
+                  (uiop:ensure-directory-pathname
+                   (merge-pathnames
+                    (format nil "locutus-project-~36r/" (random (expt 36 8)))
+                    (uiop:temporary-directory)))))
+          (*error-output* (make-broadcast-stream)))
+     (ensure-directories-exist ,root)
+     (unwind-protect
+          (progn
+            (when ,text
+              (with-open-file (out (project-file ,root) :direction :output)
+                (write-string ,text out)))
+            ,@body)
+       (set-project nil)
+       (uiop:delete-directory-tree (pathname ,root) :validate t))))
+
+(test the-project-file-is-loaded-and-reported
+  "The project's file is read in the package of the config, a form that
+fails is a problem on its line, and the next one still runs."
+  (with-project (root)
+      (format nil "(define-command locutus-project ()~%  \"p\")~%~
+                   (error \"boom\")~%~
+                   (define-command locutus-later () \"l\")")
+    (let ((state (set-project root)))
+      (is (equal (project-file root) (state-path state)))
+      (is (state-exists state))
+      (is (equal '(3) (mapcar #'problem-line (state-problems state))))
+      (is (find-command "locutus-project"))
+      (is (find-command "locutus-later")))))
+
+(test a-project-without-a-file-is-fine
+  "A folder with no .vsclide.lisp has no problem, and no project is NIL."
+  (with-project (root) nil
+    (let ((state (set-project root)))
+      (is (not (state-exists state)))
+      (is (null (state-problems state)))))
+  (is (null (set-project nil))))
+
+(test reload-project-loads-the-file-again
+  "A reload reads what the file says now."
+  (with-project (root) "(error \"first\")"
+    (set-project root)
+    (with-open-file (out (project-file root) :direction :output
+                                             :if-exists :supersede)
+      (write-string "(+ 1 2)" out))
+    (is (null (state-problems (reload-project)))))
+  (is (null (reload-project))))
+
+(test config-methods-carry-the-project
+  "config/project loads the file and says what it found; config/problems
+and config/reload carry it as project, null with none."
+  (with-project (root) (format nil "(+ 1 2)~%(error \"boom\")")
+    (let ((server (make-server :token (token))))
+      (register-config-methods server nil)
+      (let ((port (start-server server)))
+        (unwind-protect
+             (multiple-value-bind (socket stream) (connect port)
+               (unwind-protect
+                    (progn
+                      (initialize stream (token))
+                      (is (eq 'null
+                              (gethash "project"
+                                       (gethash "result"
+                                                (call stream 2
+                                                      "config/problems")))))
+                      (let* ((result (gethash
+                                      "result"
+                                      (call stream 3 "config/project"
+                                            (make-object "root" root))))
+                             (project (gethash "project" result)))
+                        (is (equal (project-file root)
+                                   (gethash "path" project)))
+                        (is (= 1 (length (gethash "problems" project))))
+                        (is (= 2 (gethash "line"
+                                          (aref (gethash "problems" project)
+                                                0)))))
+                      (is (= 1 (length
+                                (gethash
+                                 "problems"
+                                 (gethash "project"
+                                          (gethash "result"
+                                                   (call stream 4
+                                                         "config/reload")))))))
+                      (is (eq 'null
+                              (gethash "project"
+                                       (gethash "result"
+                                                (call stream 5
+                                                      "config/project"
+                                                      (make-object
+                                                       "root" 'null))))))
+                      (is (eql -32602
+                               (error-code
+                                (call stream 6 "config/project"
+                                      (make-object "root" 7))))))
                  (socket-close socket)))
           (stop-server server))))))
 

@@ -4,7 +4,9 @@
                 #:make-lock
                 #:with-lock-held)
   (:import-from :clide/lib/jsonrpc
-                #:make-object)
+                #:make-object
+                #:raise
+                #:+invalid-params+)
   (:import-from :clide/lib/extension
                 #:user-package-name
                 #:describe-condition)
@@ -20,8 +22,12 @@
            #:problem-message
            #:problem-line
            #:reload-config
+           #:project-file
+           #:set-project
+           #:reload-project
            #:register-config-methods)
-  (:documentation "Loads the user's config file, whatever is in it."))
+  (:documentation "Loads the user's config file, and the project's, whatever
+is in them."))
 
 (in-package :clide/base/extension)
 
@@ -37,9 +43,19 @@
 ;;;   config/problems    {path, exists, problems: [{message, line}]}
 ;;;       What loading the config found, with line the 1-based line a
 ;;;       form begins on.  path is null when there is no place to look.
-;;;   config/reload      the same, after loading the config again.  The
-;;;       forms a first load defined stay defined, even if removed from
-;;;       the file; they go when clide restarts.
+;;;   config/reload      the same, after loading the config again, and
+;;;       the project's file after it.  The forms a first load defined
+;;;       stay defined, even if removed from the file; they go when clide
+;;;       restarts.
+;;;   config/project     {root}: the project is the folder root, a string,
+;;;       or none when root is null.  Loads .vsclide.lisp from it, after
+;;;       the user's config, so it can change what that set, and returns
+;;;       what config/problems does.  The editor only says so for a
+;;;       workspace the user trusts, as the file is code from whatever
+;;;       was opened.
+;;;
+;;; Both config/problems and config/reload carry the project's own report
+;;; as project, or null when there is no project.
 
 (defclass problem ()
   ((message :initarg :message :reader problem-message)
@@ -66,8 +82,15 @@
 (defvar *state* (make-config-state nil nil '())
   "What the last load of the config found.")
 
+(defvar *project-path* nil
+  "The project's file, or NIL when no project has been named.")
+
+(defvar *project-state* nil
+  "What the last load of the project's file found, or NIL.")
+
 (defvar *lock* (make-lock "clide-config")
-  "Held while the config loads and while *STATE* changes.")
+  "Held while the config loads and while *STATE* and the project's
+state change.")
 
 (defun line-at (text position)
   "Return the 1-based line of TEXT that the index POSITION is on."
@@ -130,9 +153,30 @@ state.  A PATH of NIL or a file that is not there is no problem."
   (with-lock-held (*lock*)
     (setf *state* (load-config path))))
 
-(defun state-object (state)
-  "Return STATE as the result of the config methods."
+(defun project-file (root)
+  "Return the path of the project file in the folder ROOT."
+  (concatenate 'string (string-right-trim "/\\" root) "/.vsclide.lisp"))
+
+(defun set-project (root)
+  "Make the folder ROOT the project, or no project when ROOT is NIL, load
+its .vsclide.lisp, and return what was found, or NIL with no project."
+  (with-lock-held (*lock*)
+    (setf *project-path* (and root (project-file root))
+          *project-state* (and *project-path*
+                               (load-config *project-path*)))))
+
+(defun reload-project ()
+  "Load the project's file again, keep what was found and return it, or
+return NIL when there is no project."
+  (with-lock-held (*lock*)
+    (setf *project-state* (and *project-path*
+                               (load-config *project-path*)))))
+
+(defun state-object (state &optional (project *project-state*))
+  "Return STATE as the result of the config methods, with the report on
+PROJECT, a state or NIL, in it."
   (make-object
+   "project" (if project (state-object project nil) 'null)
    "path" (state-path state)
    "exists" (and (state-exists state) t)
    "problems" (json-array
@@ -151,5 +195,18 @@ state.  A PATH of NIL or a file that is not there is no problem."
   (register-method server "config/reload"
                    (lambda (params)
                      (declare (ignore params))
-                     (state-object (reload-config path))))
+                     (let ((state (reload-config path)))
+                       (reload-project)
+                       (state-object state))))
+  (register-method server "config/project"
+                   (lambda (params)
+                     (let ((root (and (hash-table-p params)
+                                      (gethash "root" params))))
+                       (unless (or (null root) (eq root 'null)
+                                   (stringp root))
+                         (raise +invalid-params+
+                                "root must be a string or null."))
+                       (set-project (and (stringp root) root))
+                       (with-lock-held (*lock*)
+                         (state-object *state*)))))
   server)
