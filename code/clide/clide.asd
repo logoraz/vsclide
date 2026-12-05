@@ -65,10 +65,12 @@ on a loopback socket.")
   ((:module "tests"
     :components
     ((:file "suite")
-     (:file "lib" :depends-on ("suite"))
-     (:file "base" :depends-on ("suite"))
-     (:file "slynk" :depends-on ("suite"))
+     (:file "lib"       :depends-on ("suite"))
+     (:file "base"      :depends-on ("suite"))
+     (:file "slynk"     :depends-on ("suite"))
      (:file "interface" :depends-on ("suite")))))
-  :perform (test-op (o c) (symbol-call :fiveam :run!
-                                       (find-symbol "SUITE"
-                                                    :clide/tests/suite))))
+  :perform (test-op (o c)
+             (unwind-protect
+                  (symbol-call :fiveam :run!
+                               (find-symbol "SUITE" :clide/tests/suite))
+               (symbol-call :clide/tests/slynk :shutdown-slynk))))

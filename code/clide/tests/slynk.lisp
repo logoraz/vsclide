@@ -53,9 +53,10 @@
                 #:register-compiler-methods)
   (:import-from :clide/base/stickers
                 #:register-sticker-methods)
-  (:export #:slynk-suite)
+  (:export #:slynk-suite
+           #:shutdown-slynk)
   (:documentation "Tests of the slynk client and the ide methods, run
-against a real slynk server in this image."))
+against a real slynk server, which runs in a process of its own."))
 
 (in-package :clide/tests/slynk)
 
@@ -73,27 +74,77 @@ against a real slynk server in this image."))
 
 (defmacro with-deadline ((socket seconds) &body body)
   "Run BODY, shutting SOCKET down after SECONDS so that a read blocked
-on it fails instead of hanging the test run."
-  (let ((finished (gensym "FINISHED")))
-    `(let ((,finished nil))
-       (make-thread (lambda ()
-                      (sleep ,seconds)
-                      (unless ,finished
-                        (ignore-errors (socket-shutdown ,socket :io))))
-                    :name "test-watchdog")
+on it fails instead of hanging the test run.  The watchdog is ended
+with BODY, so that none is left sleeping."
+  (let ((finished (gensym "FINISHED"))
+        (watchdog (gensym "WATCHDOG")))
+    `(let* ((,finished nil)
+            (,watchdog
+              (make-thread (lambda ()
+                             (sleep ,seconds)
+                             (unless ,finished
+                               (ignore-errors
+                                (socket-shutdown ,socket :io))))
+                           :name "test-watchdog")))
        (unwind-protect (progn ,@body)
-         (setf ,finished t)))))
+         (setf ,finished t)
+         (ignore-errors (bordeaux-threads:destroy-thread ,watchdog))))))
+
+(defvar *slynk-process* nil
+  "The process of the slynk server shared by all tests, once started.")
 
 (defvar *slynk-port* nil
   "The port of the slynk server shared by all tests, once started.")
 
+(defparameter *slynk-server-forms*
+  '("(require :asdf)"
+    "(push (pathname ~s) asdf:*central-registry*)"
+    "(asdf:load-system \"slynk\")"
+    "(progn (format t \"PORT ~~d~~%\"
+                   (slynk:create-server :port 0 :dont-close t))
+           (finish-output))"
+    "(progn (read-line *standard-input* nil)
+           (sb-ext:exit :abort t))")
+  "Format controls for the forms of the slynk server process, each given
+the directory of slynk.  It prints its port, then runs until its
+standard input is closed.  Each is a form of its own because the reader
+needs the package of the one before to exist.")
+
+(defun start-slynk-process ()
+  "Start a slynk server in an image of its own and return its process
+and port.  It is a process, not threads of this image, so that its
+threads never hold up the exit of the image that runs the tests."
+  (let* ((directory (namestring (asdf:system-source-directory "slynk")))
+         (process (uiop:launch-program
+                   (list* sb-ext:*runtime-pathname* "--noinform"
+                          "--non-interactive" "--no-userinit"
+                          (loop :for form :in *slynk-server-forms*
+                                :collect "--eval"
+                                :collect (format nil form directory)))
+                   :input :stream :output :stream :error-output nil))
+         (line (read-line (uiop:process-info-output process) nil))
+         (mark (and line (search "PORT " line))))
+    (unless mark
+      (uiop:terminate-process process :urgent t)
+      (error "The slynk server did not start: ~s" line))
+    (values process (parse-integer line :start (+ mark 5)))))
+
 (defun slynk-port ()
   "Return the port of the shared slynk server, starting it on first use.
-One server serves every test and is never stopped: slynk's sentinel
-thread races with a server that is created just after another one is
-stopped, which makes a test server refuse connections now and then."
+One server serves every test; SHUTDOWN-SLYNK ends it."
   (or *slynk-port*
-      (setf *slynk-port* (slynk:create-server :port 0 :dont-close t))))
+      (multiple-value-bind (process port) (start-slynk-process)
+        (setf *slynk-process* process
+              *slynk-port* port))))
+
+(defun shutdown-slynk ()
+  "End the shared slynk server, if it was started, by closing the
+standard input its process waits on."
+  (when *slynk-process*
+    (ignore-errors (close (uiop:process-info-input *slynk-process*)))
+    (ignore-errors (uiop:wait-process *slynk-process*))
+    (setf *slynk-process* nil
+          *slynk-port* nil)))
 
 (defmacro with-slynk ((port) &body body)
   "Run BODY with PORT bound to the port of the shared slynk server."
@@ -258,17 +309,36 @@ reading more messages when none is kept.  It is removed from SESSION."
                 :key (lambda (message) (gethash "method" message))
                 :test #'equal)))
 
+(defun close-connections (hub)
+  "Close every REPL and every slynk connection HUB holds, so that no
+reader or REPL thread outlives the test that opened it, and the image
+can exit at once."
+  (dolist (ide (bordeaux-threads:with-lock-held
+                   ((clide/base/ide::hub-lock hub))
+                 (loop :for ide :being :the :hash-values
+                         :of (clide/base/ide::hub-connections hub)
+                       :collect ide)))
+    (dolist (id (bordeaux-threads:with-lock-held
+                    ((clide/base/ide::ide-lock ide))
+                  (loop :for id :being :the :hash-keys
+                          :of (clide/base/ide::ide-repls ide)
+                        :collect id)))
+      (ignore-errors
+       (clide/base/ide::close-repl ide (make-object "replId" id))))
+    (ignore-errors (clide/base/ide::disconnect ide))))
+
 (defun call-with-ide (function)
   "Call FUNCTION with a session on a clide server and the port of a
-slynk server, both running here, then stop everything."
+slynk server, the first here and the second in a process of its own,
+then close the connections made and stop the clide server."
   (with-slynk (slynk-port)
-    (let ((server (make-server :token "locutus-token")))
-      (let ((ide (register-ide-methods server)))
-        (register-debugger-methods ide)
-        (register-inspector-methods ide)
-        (register-language-methods ide)
-        (register-compiler-methods ide)
-        (register-sticker-methods ide))
+    (let* ((server (make-server :token "locutus-token"))
+           (hub (register-ide-methods server)))
+      (register-debugger-methods hub)
+      (register-inspector-methods hub)
+      (register-language-methods hub)
+      (register-compiler-methods hub)
+      (register-sticker-methods hub)
       (let* ((socket (socket-connect "127.0.0.1" (start-server server)
                                      :element-type '(unsigned-byte 8)))
              (session (make-session socket (socket-stream socket))))
@@ -277,19 +347,9 @@ slynk server, both running here, then stop everything."
                (rpc session "initialize"
                     (make-object "token" "locutus-token"))
                (funcall function session slynk-port))
+          (close-connections hub)
           (ignore-errors (socket-close socket))
           (stop-server server))))))
-
-(defmacro with-quiet-compiler (&body body)
-  "Run BODY with the compiler diagnostics of the slynk server, which
-runs in other threads of this image, thrown away.  Those threads see the
-global value of *ERROR-OUTPUT*, so that is what is replaced."
-  (let ((saved (gensym "SAVED")))
-    `(let ((,saved (sb-ext:symbol-global-value '*error-output*)))
-       (setf (sb-ext:symbol-global-value '*error-output*)
-             (make-broadcast-stream))
-       (unwind-protect (progn ,@body)
-         (setf (sb-ext:symbol-global-value '*error-output*) ,saved)))))
 
 (defmacro with-ide ((session slynk-port) &body body)
   "Run BODY with SESSION on a clide server and SLYNK-PORT the port of a
@@ -1225,21 +1285,20 @@ PARAMS, alternating names and values, added to the request."
 
 (test compile-reports-warnings-where-they-are
   "A warning has its severity, message and a position inside the code."
-  (with-quiet-compiler
-    (with-ide (session slynk-port)
-      (connect-ide session slynk-port)
-      (let* ((code "(defun locutus-warn () locutus-undefined-variable)")
-             (result (compile-ide session code :position 100
-                                               :file "/tmp/locutus-warn.lisp"))
-             (note (find "warning" (gethash "notes" result)
-                         :key (lambda (note) (gethash "severity" note))
-                         :test #'string=)))
-        (is (not (null note)))
-        (is (search "LOCUTUS-UNDEFINED-VARIABLE"
-                    (string-upcase (gethash "message" note))))
-        (let ((position (gethash "position" (gethash "location" note))))
-          (is (integerp position))
-          (is (<= 101 position (+ 101 (length code)))))))))
+  (with-ide (session slynk-port)
+    (connect-ide session slynk-port)
+    (let* ((code "(defun locutus-warn () locutus-undefined-variable)")
+           (result (compile-ide session code :position 100
+                                             :file "/tmp/locutus-warn.lisp"))
+           (note (find "warning" (gethash "notes" result)
+                       :key (lambda (note) (gethash "severity" note))
+                       :test #'string=)))
+      (is (not (null note)))
+      (is (search "LOCUTUS-UNDEFINED-VARIABLE"
+                  (string-upcase (gethash "message" note))))
+      (let ((position (gethash "position" (gethash "location" note))))
+        (is (integerp position))
+        (is (<= 101 position (+ 101 (length code))))))))
 
 (test compile-gives-frames-a-source
   "A function compiled from a file position has that file, as its buffer,
@@ -1367,18 +1426,17 @@ result object."
 (test stickers-fall-back-to-the-original
   "When the wrapped code does not compile the original is, and the
 stickers are not stuck."
-  (with-quiet-compiler
-    (with-ide (session slynk-port)
-      (connect-ide session slynk-port)
-      (let ((reply (compile-stickered
-                    session "(defun locutus-fb () (no-such-package-xyz:f))"
-                    :original "(defun locutus-fb () 7)"
-                    :stickers #(8102))))
-        (is (not (gethash "stuck" reply)))
-        (is (eq t (gethash "ok" (gethash "result" reply)))))
-      (is (search "7" (gethash "value" (eval-ide session "(locutus-fb)"))))
-      (is (null (find 8102 (gethash "stickers" (stickers-ide session "fetch"))
-                      :key (lambda (s) (gethash "id" s))))))))
+  (with-ide (session slynk-port)
+    (connect-ide session slynk-port)
+    (let ((reply (compile-stickered
+                  session "(defun locutus-fb () (no-such-package-xyz:f))"
+                  :original "(defun locutus-fb () 7)"
+                  :stickers #(8102))))
+      (is (not (gethash "stuck" reply)))
+      (is (eq t (gethash "ok" (gethash "result" reply)))))
+    (is (search "7" (gethash "value" (eval-ide session "(locutus-fb)"))))
+    (is (null (find 8102 (gethash "stickers" (stickers-ide session "fetch"))
+                    :key (lambda (s) (gethash "id" s)))))))
 
 (test stickers-record-exits
   "A form left by an error is recorded as exited."
