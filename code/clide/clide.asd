@@ -20,14 +20,16 @@
                              (:file "lexicon")
                              (:file "forms"  :depends-on ("lexicon"))
                              (:file "commands")
-                             (:file "extension" :depends-on ("forms" "commands"))
+                             (:file "hooks")
+                             (:file "extension" :depends-on ("forms" "commands" "hooks"))
                              (:file "tokens" :depends-on ("reader" "lexicon" "forms"))))
                (:module "base"
                 :pathname "base"
                 :depends-on ("lib")
                 :components ((:file "server")
                              (:file "slynk-client")
-                             (:file "ide"         :depends-on ("server" "slynk-client"))
+                             (:file "hooks")
+                             (:file "ide"         :depends-on ("server" "slynk-client" "hooks"))
                              (:file "location"    :depends-on ("ide"))
                              (:file "compiler"    :depends-on ("ide" "location"))
                              (:file "stickers"    :depends-on ("ide" "compiler" "inspector"))
@@ -37,7 +39,8 @@
                              (:file "indentation" :depends-on ("ide"))
                              (:file "document"    :depends-on ("ide"))
                              (:file "extension"   :depends-on ("ide"))
-                             (:file "commands"    :depends-on ("ide" "extension"))))
+                             (:file "commands"    :depends-on ("ide" "extension"))
+                             (:file "events"      :depends-on ("ide" "hooks"))))
                (:module "interface"
                 :pathname "./"
                 :depends-on ("lib" "base")

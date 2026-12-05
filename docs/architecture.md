@@ -83,6 +83,11 @@ data/syntax/  TextMate grammar, language configuration
 - `run {name, connectionId?}`: `{message}`, the string the command
   returned, else null; with no connection open it runs with none
 
+### `events/*` (needs no image)
+
+- `saved {path, connectionId?}`: the editor saved the file; fires the
+  save hooks, with the connection if it is open
+
 ## Arms
 
 Three sources of knowledge about the code, in order of precedence:
@@ -114,9 +119,9 @@ Rules:
 
 ## Extensibility
 
-Phase 1 shipped in 0.3.3, phase 2 is built, and the rest is planned for
-0.4.0. The aim is what Emacs and SLY give a user: their own Lisp, run
-inside the IDE, to change how it behaves.
+Phase 1 shipped in 0.3.3, phases 2 and 3 are built, and the rest is
+planned for 0.4.0. The aim is what Emacs and SLY give a user: their own
+Lisp, run inside the IDE, to change how it behaves.
 
 - User code lives in `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`
   is honored, and `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` names
@@ -134,7 +139,10 @@ inside the IDE, to change how it behaves.
   - `define-command`, which reads like a `defun` and expands to a
     `command` class and a method on the generic `run-command`, so a user
     can also write `:before`, `:after` and `:around` methods
-  - `define-hook`, run on connect, save or eval results
+  - `define-hook`, run on connect, disconnect, save or eval results, from
+    the editor commands and the REPL;
+    each is an event class, so a hook on `event` hears them all, and one
+    that fails never stops the others
   - calls back into VS Code (messages, edits, prompts)
 - VS Code declares commands in `package.json`, so Lisp commands run from
   one "VSCLIDE: Run Command" picker, not as palette entries of their own
@@ -146,21 +154,25 @@ The order of the work within 0.4.0:
    `define-forms`; `VSCLIDE: Reload Config` loads it again
    1b. Indentation rules, and how they merge with the image's
 2. `define-command` and the picker (built)
-3. `define-hook`
+3. `define-hook` (built)
 4. Calls back into VS Code, last, as it needs a stable API in jekyl and
    decisions on what user code may do to the editor
 
 Where it lives in clide:
 
 - `lib/extension.lisp`: the `clide-user` package and where the config
-  is; later `define-hook` and its table; `define-forms` stays in
-  `forms.lisp`
+  is; `define-forms` stays in `forms.lisp`
+- `lib/hooks.lisp`: the event classes, the `hook` class, `define-hook`
+  and the table of hooks
 - `lib/commands.lisp`: the `command` class, the `run-command` generic,
   `define-command` and the table of commands
 - `base/extension.lisp`: loads the config file safely, reports errors
-  as problems and serves `config/*`; later fires hooks
+  as problems and serves `config/*`
 - `base/commands.lisp`: serves `commands/*`, running a command with its
   output on standard error and its errors as a JSON-RPC error
+- `base/hooks.lisp`: fires the hooks that want an event, in a thread of
+  their own; `ide.lisp` fires connect, disconnect and eval events
+- `base/events.lisp`: serves `events/*`, what the editor tells clide
 - `startup.lisp`: the start routine `main` calls to load the config
   file; top-level files are the interface module
 - jekyl, `interface/config.ts`: shows the problems in the Problems panel
@@ -168,6 +180,8 @@ Where it lives in clide:
 - jekyl, `interface/user-commands.ts`: the picker of `VSCLIDE: Run
   Command`, which runs the command on the active connection and shows
   the string it returns
+- jekyl, `interface/editor-events.ts`: tells clide that a file was
+  saved
 
 Porting clide to run on egcl as well as SBCL is separate and comes before
 1.0; it does not hold up these stages.

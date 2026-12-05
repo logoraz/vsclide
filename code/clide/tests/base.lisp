@@ -31,8 +31,16 @@
   (:import-from :clide/lib/forms
                 #:find-form
                 #:form-role)
+  (:import-from :bordeaux-threads
+                #:join-thread)
+  (:import-from :clide/lib/hooks
+                #:event)
+  (:import-from :clide/base/hooks
+                #:fire-hook)
   (:import-from :clide/base/ide
                 #:register-ide-methods)
+  (:import-from :clide/base/events
+                #:register-event-methods)
   (:import-from :clide/base/commands
                 #:+command-failed+
                 #:register-command-methods)
@@ -259,14 +267,18 @@ expression itself is no symbol."
 
 (defun config-problems (text)
   "Load TEXT as a config file and return its problems, each as a list
-of its line and message."
+of its line and message.  What the compiler says of it is thrown away,
+and its summary is made here, not at the end of the test run."
   (uiop:with-temporary-file (:stream out :pathname path
                              :direction :output :type "lisp")
     (write-string text out)
     (finish-output out)
-    (mapcar (lambda (problem)
-              (list (problem-line problem) (problem-message problem)))
-            (state-problems (load-config path)))))
+    (let ((state (let ((*error-output* (make-broadcast-stream)))
+                   (with-compilation-unit (:override t)
+                     (load-config path)))))
+      (mapcar (lambda (problem)
+                (list (problem-line problem) (problem-message problem)))
+              (state-problems state)))))
 
 (test config-defines-forms
   "A config calls define-forms, and the form is known afterward."
@@ -384,3 +396,55 @@ returns the string it gave."
                     (is (eql -32602 (error-code (run-it 6 "locutus-missing")))))
                (socket-close socket)))
         (stop-server server)))))
+
+
+;;; Hooks
+
+(defclass locutus-event (event) ()
+  (:documentation "An event only the tests of the hooks fire."))
+
+(defclass locutus-quiet-event () ()
+  (:documentation "An event no hook wants, not even one on EVENT."))
+
+(defvar *fired* '()
+  "What the hooks of the tests have done, last first.")
+
+(test fire-hook-runs-the-hooks-and-isolates-failures
+  "The hooks run in order in a thread of their own, and one that fails
+does not stop the next."
+  (setf *fired* '())
+  (define-in-user "(define-hook locutus-one clide/tests/base::locutus-event ()
+                     (push :one clide/tests/base::*fired*))")
+  (define-in-user "(define-hook locutus-two clide/tests/base::locutus-event ()
+                     (error \"boom\"))")
+  (define-in-user "(define-hook locutus-three
+                       clide/tests/base::locutus-event ()
+                     (push :three clide/tests/base::*fired*))")
+  (let ((*error-output* (make-broadcast-stream)))
+    (join-thread (fire-hook (make-instance 'locutus-event))))
+  (is (equal '(:three :one) *fired*))
+  (is (null (fire-hook (make-instance 'locutus-quiet-event)))))
+
+(test saved-event-method-fires-save-hooks
+  "events/saved fires the save hooks with the path."
+  (define-in-user "(define-hook locutus-saved save-event (event)
+                     (push (event-path event)
+                           clide/tests/base::*fired*))")
+  (setf *fired* '())
+  (let* ((server (make-server :token (token)))
+         (hub (register-ide-methods server)))
+    (register-event-methods hub)
+    (let ((port (start-server server)))
+      (unwind-protect
+           (multiple-value-bind (socket stream) (connect port)
+             (unwind-protect
+                  (progn
+                    (initialize stream (token))
+                    (call stream 2 "events/saved"
+                          (make-object "path" "/home/locutus/a.lisp"))
+                    (loop :repeat 100
+                          :until *fired*
+                          :do (sleep 0.05)))
+               (socket-close socket)))
+        (stop-server server))))
+  (is (equal '("/home/locutus/a.lisp") *fired*)))

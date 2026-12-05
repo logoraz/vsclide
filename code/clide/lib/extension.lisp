@@ -6,17 +6,47 @@
                 #:command
                 #:run-command
                 #:define-command)
+  (:import-from :clide/lib/hooks
+                #:event
+                #:event-ide
+                #:connect-event
+                #:disconnect-event
+                #:event-reason
+                #:save-event
+                #:event-path
+                #:eval-event
+                #:event-code
+                #:event-package
+                #:event-ok
+                #:event-value
+                #:event-output
+                #:define-hook)
   (:export #:define-forms
            #:command
            #:run-command
-           #:define-command)
+           #:define-command
+           #:event
+           #:event-ide
+           #:connect-event
+           #:disconnect-event
+           #:event-reason
+           #:save-event
+           #:event-path
+           #:eval-event
+           #:event-code
+           #:event-package
+           #:event-ok
+           #:event-value
+           #:event-output
+           #:define-hook)
   (:documentation "The package the user's config.lisp is read in.  It
 uses only what a config may call, so what it exports is the interface
-the user has; a later phase adds define-hook."))
+the user has."))
 
 (defpackage :clide/lib/extension
   (:use :cl)
   (:export #:user-package-name
+           #:describe-condition
            #:config-directory
            #:config-path)
   (:documentation "Where the user's config is, and the package it is
@@ -36,6 +66,12 @@ read in."))
 
 (defparameter *file-name* "config.lisp"
   "The name of the config file.")
+
+(defun describe-condition (condition)
+  "Return the message of CONDITION as one line of text."
+  (let ((text (handler-case (princ-to-string condition)
+                (error () (type-of condition)))))
+    (substitute #\Space #\Newline (string-trim '(#\Newline #\Space) text))))
 
 (defun user-package-name ()
   "Return the name of the package the config is read in."

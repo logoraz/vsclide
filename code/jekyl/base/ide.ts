@@ -978,6 +978,25 @@ export class Ide {
   }
 
   /**
+   * Tell clide the editor saved the file PATH, for the hooks of the
+   * user's config. Nothing is said while clide is not running, and a
+   * failure is not worth reporting.
+   */
+  async saved(path: string): Promise<void> {
+    if (!this.session.running) return;
+    try {
+      await this.session.request("events/saved", {
+        path,
+        ...(this.activeId === undefined
+          ? {}
+          : { connectionId: this.activeId }),
+      });
+    } catch {
+      // The hooks of a save are not worth a message.
+    }
+  }
+
+  /**
    * End the connection ID. The Lisp VSCLIDE started is stopped with
    * it; a server it attached to is left running.
    */

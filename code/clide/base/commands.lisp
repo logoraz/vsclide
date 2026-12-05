@@ -17,7 +17,7 @@
                 #:find-optional-connection
                 #:required-string
                 #:json-array)
-  (:import-from :clide/base/extension
+  (:import-from :clide/lib/extension
                 #:describe-condition)
   (:export #:+command-failed+
            #:register-command-methods)

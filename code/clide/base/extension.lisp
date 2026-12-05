@@ -6,7 +6,8 @@
   (:import-from :clide/lib/jsonrpc
                 #:make-object)
   (:import-from :clide/lib/extension
-                #:user-package-name)
+                #:user-package-name
+                #:describe-condition)
   (:import-from :clide/base/server
                 #:register-method)
   (:import-from :clide/base/ide
@@ -19,7 +20,6 @@
            #:problem-message
            #:problem-line
            #:reload-config
-           #:describe-condition
            #:register-config-methods)
   (:documentation "Loads the user's config file, whatever is in it."))
 
@@ -72,12 +72,6 @@
 (defun line-at (text position)
   "Return the 1-based line of TEXT that the index POSITION is on."
   (1+ (count #\Newline text :end (min position (length text)))))
-
-(defun describe-condition (condition)
-  "Return the message of CONDITION as one line of text."
-  (let ((text (handler-case (princ-to-string condition)
-                (error () (type-of condition)))))
-    (substitute #\Space #\Newline (string-trim '(#\Newline #\Space) text))))
 
 (defun evaluate-form (form line)
   "Evaluate FORM, and return a problem for LINE if it signals an error,

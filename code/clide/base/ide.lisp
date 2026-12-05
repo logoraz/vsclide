@@ -23,6 +23,12 @@
                 #:open-channel
                 #:close-channel
                 #:channel-send)
+  (:import-from :clide/lib/hooks
+                #:connect-event
+                #:disconnect-event
+                #:eval-event)
+  (:import-from :clide/base/hooks
+                #:fire-hook)
   (:import-from :clide/base/server
                 #:register-method
                 #:broadcast)
@@ -146,9 +152,14 @@ these."))
   (hub-server (ide-hub ide)))
 
 (defstruct (repl (:constructor make-repl (server-id thread-id)))
-  "A REPL: the slynk channel and thread behind a client side id."
+  "A REPL: the slynk channel and thread behind a client side id, and
+what its evaluation in progress has had so far, for the eval hooks: the
+CODE sent, the PACKAGE of the last prompt and the OUTPUT printed."
   server-id
-  thread-id)
+  thread-id
+  (code nil)
+  (package nil)
+  (output "" :type string))
 
 
 ;;; Parameters and JSON
@@ -307,7 +318,9 @@ the REPLs go with it."
                    (eq client (ide-client ide)))))
     (when current
       (forget-connection ide)
-      (notify ide "ide/disconnected" "reason" reason))))
+      (notify ide "ide/disconnected" "reason" reason)
+      (fire-hook (make-instance 'disconnect-event :ide ide
+                                                  :reason reason)))))
 
 (defun register-event-handler (hub kind function)
   "Have FUNCTION handle the slynk events of KIND, a keyword, on every
@@ -334,10 +347,12 @@ thread that entered the debugger would wait for ever."
 
 (defun disconnect (ide)
   "Close the slynk connection IDE and forget it, without a
-notification."
+notification; the hooks hear of it."
   (let ((client (forget-connection ide)))
     (when client
-      (close-client client))))
+      (close-client client)
+      (fire-hook (make-instance 'disconnect-event
+                                :ide ide :reason "disconnected")))))
 
 (defun new-connection (hub params)
   "Return a connection for the ide/connect PARAMS: the one named by
@@ -383,6 +398,7 @@ implementation info."
             (setf (ide-client ide) client))
           (with-lock-held ((hub-lock hub))
             (setf (gethash (ide-id ide) (hub-connections hub)) ide))
+          (fire-hook (make-instance 'connect-event :ide ide))
           (let ((object (connection-info-object info)))
             (setf (gethash "connectionId" object) (ide-id ide)
                   (gethash "name" object) (ide-name ide)
@@ -448,24 +464,40 @@ the debugger enabled: an error enters it, as in SLY.  The form returns
                    "output" (json-value (first result))
                    "value" (json-value (second result)))))
 
+(defun fire-eval-hook (ide code package object)
+  "Fire the eval event for the evaluation of CODE in PACKAGE on IDE,
+whose reply is the JSON OBJECT."
+  (flet ((text (key)
+           (let ((value (gethash key object)))
+             (and (stringp value) value))))
+    (fire-hook (make-instance 'eval-event
+                              :ide ide :code code :package package
+                              :ok (eq t (gethash "ok" object))
+                              :value (or (text "value") (text "error"))
+                              :output (text "output")))))
+
 (defun evaluate (ide params)
   "Handle ide/eval: evaluate code in slynk and return what it printed
 and the printed value.  A Lisp error is a normal reply with ok false.
 With the debug parameter an error enters the debugger instead and the
-call returns when the debugger is left, ok false with slynk's message."
+call returns when the debugger is left, ok false with slynk's message.
+The hooks hear of each evaluation that gets a reply."
   (let ((code (required-string params "code"))
         (package (optional-string params "package"))
         (debug (param params "debug"))
         (client (require-client ide)))
-    (handler-case
-        (if (eq debug t)
-            (debug-evaluate client code package)
-            (eval-result-object
-             (client-call client (eval-form code)
-                          :package package
-                          :timeout nil)))
-      (slynk-error (condition)
-        (raise +slynk-failure+ (princ-to-string condition))))))
+    (let ((object (handler-case
+                      (if (eq debug t)
+                          (debug-evaluate client code package)
+                          (eval-result-object
+                           (client-call client (eval-form code)
+                                        :package package
+                                        :timeout nil)))
+                    (slynk-error (condition)
+                      (raise +slynk-failure+
+                             (princ-to-string condition))))))
+      (fire-eval-hook ide code package object)
+      object)))
 
 (defun debug-evaluate (client code package)
   "Evaluate CODE on CLIENT with the debugger enabled.  Leaving the
@@ -635,19 +667,63 @@ arguments of a slynk prompt: (PACKAGE NICKNAME LEVEL ENTRY CONDITION)."
                  "entry" (json-value entry)
                  "condition" (json-value condition))))
 
+(defun repl-of (ide id)
+  "Return the REPL of IDE with the client side ID, or NIL."
+  (with-lock-held ((ide-lock ide))
+    (gethash id (ide-repls ide))))
+
+(defun note-repl-output (ide id text)
+  "Add TEXT to the output of the evaluation in progress in REPL ID."
+  (let ((repl (repl-of ide id)))
+    (when (and repl (stringp text))
+      (setf (repl-output repl)
+            (concatenate 'string (repl-output repl) text)))))
+
+(defun note-repl-package (ide id package)
+  "Remember PACKAGE as the package REPL ID reads its input in."
+  (let ((repl (repl-of ide id)))
+    (when (and repl (stringp package))
+      (setf (repl-package repl) package))))
+
+(defun fire-repl-eval-hook (ide id ok text)
+  "Fire the eval event for the evaluation REPL ID has finished: OK says
+whether it went well, and TEXT is its printed values or its message."
+  (let ((repl (repl-of ide id)))
+    (when (and repl (repl-code repl))
+      (fire-hook (make-instance 'eval-event
+                                :ide ide :code (repl-code repl)
+                                :package (repl-package repl) :ok ok
+                                :value text :output (repl-output repl)))
+      (setf (repl-code repl) nil
+            (repl-output repl) ""))))
+
+(defun repl-values-text (values)
+  "Return the printed VALUES, as in :write-values, one to a line: the
+short text of each, which is the value as it prints, else its text,
+which for a number adds the bits and the other bases."
+  (format nil "~{~a~^~%~}"
+          (mapcar (lambda (entry)
+                    (princ-to-string (or (third entry) (first entry))))
+                  values)))
+
 (defun handle-repl-message (ide id selector args)
-  "Turn the message SELECTOR with ARGS for REPL ID into a notification."
+  "Turn the message SELECTOR with ARGS for REPL ID into a notification,
+and tell the hooks when an evaluation has finished."
   (case selector
     (:write-string
+     (note-repl-output ide id (first args))
      (notify-repl ide id "ide/repl/output" "text" (json-value (first args))))
     (:prompt
+     (note-repl-package ide id (first args))
      (notify-prompt ide id args))
     (:write-values
      (notify-repl ide id "ide/repl/values"
-                  "values" (repl-values-array (first args))))
+                  "values" (repl-values-array (first args)))
+     (fire-repl-eval-hook ide id t (repl-values-text (first args))))
     (:evaluation-aborted
      (notify-repl ide id "ide/repl/aborted"
-                  "message" (json-value (first args))))
+                  "message" (json-value (first args)))
+     (fire-repl-eval-hook ide id nil (princ-to-string (first args))))
     (:set-read-mode
      (notify-repl ide id "ide/repl/readMode"
                   "mode" (json-value (first args))))
@@ -688,10 +764,13 @@ its id.  The first prompt arrives as a notification."
           (raise +slynk-failure+ (princ-to-string condition)))))))
 
 (defun send-to-repl (ide params)
-  "Handle ide/repl/send: give the REPL a line of input."
+  "Handle ide/repl/send: give the REPL a line of input.  The eval hooks
+hear of it when its evaluation has finished."
   (let ((repl (find-repl ide params))
         (text (required-string params "text"))
         (client (require-client ide)))
+    (setf (repl-code repl) text
+          (repl-output repl) "")
     (handler-case (channel-send client (repl-server-id repl) :process text)
       (slynk-error (condition)
         (raise +slynk-failure+ (princ-to-string condition))))
