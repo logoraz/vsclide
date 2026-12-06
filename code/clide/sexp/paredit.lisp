@@ -13,8 +13,9 @@
   (:export #:paredit-edit
            #:paredit-operations
            #:apply-edits)
-  ;; The hook of a dialect
-  (:export #:skipped-kind)
+  ;; The hooks of a dialect
+  (:export #:skipped-kind
+           #:delimiters)
   (:documentation "Structural editing of Lisp text, as paredit does it.
 
 PAREDIT-EDIT answers an operation such as slurping or splicing with
@@ -42,17 +43,21 @@ is evaluated and no image is asked."))
 
 ;;; Parts
 
-(defstruct (part (:constructor make-part (kind start end children closed)))
+(defstruct (part (:constructor make-part
+                     (kind start end children closed &optional opener)))
   "A part of the text: a list or vector (the containers), a string,
 a character, any other atom, a quote or other prefix with the form it
 quotes in CHILDREN, a feature test (:dispatch) with its two forms, a
 comment, or :junk the reader skipped, like a stray parenthesis.  CLOSED
-is false for a container or string that the text ends inside."
+is false for a container or string that the text ends inside.  OPENER
+is the text that opens a container, as ( or [ or #(, where it is not the
+usual one."
   (kind nil :read-only t)
   (start 0 :read-only t)
   (end 0 :read-only t)
   (children '() :read-only t)
-  (closed t :read-only t))
+  (closed t :read-only t)
+  (opener nil :read-only t))
 
 (defun container-p (part)
   "True when PART is a list or a vector, which holds forms."
@@ -62,12 +67,28 @@ is false for a container or string that the text ends inside."
   "True when PART is a form, that is neither a comment nor junk."
   (not (member (part-kind part) '(:comment :junk))))
 
+(defun opener-of (part)
+  "Return the text that opens PART: ( or [ or #( or \", or \"\" for a
+part that holds nothing."
+  (or (part-opener part)
+      (case (part-kind part)
+        (:list "(")
+        (:vector "#(")
+        (:string "\"")
+        (t ""))))
+
+(defun closer-of (part)
+  "Return the text that closes PART, as ) or ] or \"."
+  (let ((opener (opener-of part)))
+    (cond ((eq (part-kind part) :string) "\"")
+          ((and (plusp (length opener))
+                (char= (char opener (1- (length opener))) #\[))
+           "]")
+          (t ")"))))
+
 (defun open-length (part)
-  "Return the length of what opens PART: ( or \" or #(."
-  (case (part-kind part)
-    ((:list :string) 1)
-    (:vector 2)
-    (t 0)))
+  "Return the length of what opens PART: ( or [ or #( or \"."
+  (length (opener-of part)))
 
 (defun content-start (part)
   "Return where what PART holds starts, after its opening."
@@ -111,12 +132,12 @@ closing quote."
              :do (incf i (if (char= (char text i) #\\) 2 1))
              :finally (return (= i (1- end))))))
 
-(defun list-closed-p (text start end children offset minimum)
+(defun list-closed-p (text start end children offset minimum closer)
   "True when the container TEXT holds from START to END, at least MINIMUM
-long, ends in its own closing parenthesis and not one that belongs to
+long, ends in its own CLOSER, a character, and not one that belongs to
 the last of its CHILDREN, whose positions are shifted by OFFSET."
   (and (> (- end start) (1- minimum))
-       (char= (char text (1- end)) #\))
+       (char= (char text (1- end)) closer)
        (or (null children)
            (< (part-end (car (last children))) (+ offset end)))))
 
@@ -129,21 +150,31 @@ skipped for no good reason, like a stray parenthesis.")
     (declare (ignore dialect node))
     :junk))
 
+(defparameter *vector-openers* '("#(" "[" "#u8(" "#vu8(")
+  "What opens a vector that holds forms; any other is an atom.")
+
+(defun vector-opener (text start end)
+  "Return what opens the vector node of TEXT from START to END, if it is
+one that holds forms, or NIL."
+  (let ((open (position-if (lambda (char) (find char "(["))
+                           text :start start :end end)))
+    (and open
+         (let ((opener (subseq text start (1+ open))))
+           (and (member opener *vector-openers* :test #'string=)
+                opener)))))
+
 (defun kind-of (node text)
   "Return the kind of part for the reader NODE of TEXT."
-  (let ((start (node-start node)))
-    (case (node-kind node)
-      (:list :list)
-      (:string :string)
-      (:character :character)
-      (:quote :quote)
-      (:dispatch :dispatch)
-      (:vector (if (and (< (1+ start) (length text))
-                        (char= (char text start) #\#)
-                        (char= (char text (1+ start)) #\())
-                   :vector
-                   :atom))
-      (t :atom))))
+  (case (node-kind node)
+    (:list :list)
+    (:string :string)
+    (:character :character)
+    (:quote :quote)
+    (:dispatch :dispatch)
+    (:vector (if (vector-opener text (node-start node) (node-end node))
+                 :vector
+                 :atom))
+    (t :atom)))
 
 (defun convert (node text offset comments)
   "Return the PARTs for the reader NODE of TEXT, shifted by OFFSET into
@@ -172,17 +203,20 @@ the whole text.  The characters of comments are set in COMMENTS."
                           t))))
       (t
        (let* ((kind (kind-of node text))
+              (opener (case kind
+                        (:list (string (char text start)))
+                        (:vector (vector-opener text start end))))
               (children (convert-all (node-children node)
                                      text offset comments))
               (closed (case kind
-                        (:list (list-closed-p text start end
-                                              children offset 2))
-                        (:vector (list-closed-p text start end
-                                                children offset 3))
+                        ((:list :vector)
+                         (list-closed-p text start end children offset
+                                        (1+ (length opener))
+                                        (if (find #\[ opener) #\] #\))))
                         (:string (string-closed-p text start end))
                         (t t))))
          (list (make-part kind (+ offset start) (+ offset end)
-                          children closed)))))))
+                          children closed opener)))))))
 
 (defun convert-all (nodes text offset comments)
   "Return the PARTs for the reader NODES; see CONVERT."
@@ -208,9 +242,17 @@ the whole text.  The characters of comments are set in COMMENTS."
   "True when CHAR is whitespace."
   (and char (member char '(#\Space #\Tab #\Newline #\Return #\Page)) t))
 
+(defgeneric delimiters (dialect)
+  (:documentation "Return the characters, besides whitespace, that end a
+token in DIALECT, as a string.")
+  (:method (dialect)
+    (declare (ignore dialect))
+    "()\"';`,"))
+
 (defun delimiter-p (char)
   "True when CHAR ends a token."
-  (and char (or (whitespace-p char) (find char "()\"';`,")) t))
+  (and char (or (whitespace-p char) (find char (delimiters *dialect*)))
+       t))
 
 (defun joins-p (left right)
   "True when the characters LEFT and RIGHT, put side by side, would read
@@ -669,13 +711,13 @@ what they hold make: forms, and what lists hold."
                        (1- (part-end container)))
               (blank-p text (part-end unit) (part-start next)))
          (list (delete-range (content-start container) (part-start next))
-               (insert (part-end next) ")"))
+               (insert (part-end next) (closer-of container)))
          (list (if (= (part-start next) (part-end unit))
                    (replace-range (1- (part-end container))
                                   (part-end container) " ")
                    (delete-range (1- (part-end container))
                                  (part-end container)))
-               (insert (part-end next) ")")))
+               (insert (part-end next) (closer-of container))))
      from)))
 
 (define-operation "slurp-backward" (ctx from to)
@@ -725,7 +767,10 @@ what they hold make: forms, and what lists hold."
       (need-trivia ctx position (part-start last))
       (need-trivia ctx (part-end last) (1- (part-end container)))
       (edited
-       (list (insert position (if (= position (part-start last)) ") " ")"))
+       (list (insert position (if (= position (part-start last))
+                                  (concatenate 'string (closer-of container)
+                                               " ")
+                                  (closer-of container)))
              (delete-range (if (blank-p text (part-end last)
                                         (1- (part-end container)))
                                (part-end last)
@@ -1049,8 +1094,11 @@ whole of a form that goes on past the line."
          (need-prefix-ok place)
          (need-trivia ctx a b)
          (values (if (= a b)
-                     (list (insert a (concatenate 'string ") " moved)))
-                     (list (insert a ")") (insert b moved)))
+                     (list (insert a (concatenate 'string
+                                                  (closer-of container)
+                                                  " " moved)))
+                     (list (insert a (closer-of container))
+                           (insert b moved)))
                  (1+ a)
                  (1+ a)))))))
 
@@ -1125,10 +1173,10 @@ would leave the text unbalanced: move over it, or delete an empty pair."
               (killed (1- from) from))))
       (strict
        (killed (1- from) from))
-      ((and (char= char #\)) before (container-p before)
+      ((and (find char ")]") before (container-p before)
             (part-closed before))
        (move (1- from)))
-      ((and (char= char #\() (place-container place)
+      ((and (find char "([") (place-container place)
             (= from (content-start (place-container place))))
        (let ((container (place-container place)))
          (if (empty-p ctx container)
@@ -1166,12 +1214,12 @@ would leave the text unbalanced: move over it, or delete an empty pair."
                 (killed from (1+ from)))))
         (strict
          (killed from (1+ from)))
-        ((and (char= char #\() after (eq (part-kind after) :list)
+        ((and (find char "([") after (container-p after)
               (part-closed after))
          (if (empty-p ctx after)
              (killed (part-start after) (part-end after))
              (move (content-start after))))
-        ((and (char= char #\)) container (part-closed container)
+        ((and (find char ")]") container (part-closed container)
               (= from (content-end container)))
          (if (empty-p ctx container)
              (killed (part-start container) (part-end container))

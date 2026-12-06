@@ -2,10 +2,16 @@
   (:use :cl :5am)
   (:import-from :clide/tests/suite
                 #:sexp-suite)
+  (:import-from :clide/sexp/node
+                #:make-node)
+  (:import-from :clide/sexp/dialect
+                #:dialect
+                #:scan-text)
   (:import-from :clide/sexp/paredit
                 #:paredit-edit
                 #:paredit-operations
-                #:apply-edits)
+                #:apply-edits
+                #:delimiters)
   (:documentation "Structural editing."))
 
 (in-package :clide/tests/sexp/paredit)
@@ -41,10 +47,10 @@ code units, shown as ^ for a cursor, or as { and } around a range."
         (concatenate 'string (subseq text 0 start) "{"
                      (subseq text start end) "}" (subseq text end)))))
 
-(defun edit (operation marked-text)
+(defun edit (operation marked-text &optional dialect)
   "Do OPERATION on MARKED-TEXT, whose cursor is ^ or whose selection is
-inside { and }.  Return the text after it, marked in the same way, or
-the keyword :REFUSED."
+inside { and }, written in DIALECT if one is given.  Return the text
+after it, marked in the same way, or the keyword :REFUSED."
   (let* ((cursor (position #\^ marked-text))
          (open (position #\{ marked-text))
          (close (position #\} marked-text))
@@ -52,7 +58,8 @@ the keyword :REFUSED."
          (start (units text (or cursor open)))
          (end (units text (or cursor (and close (1- close))))))
     (multiple-value-bind (edits selection reason)
-        (paredit-edit text operation start end)
+        (apply #'paredit-edit text operation start end
+               (and dialect (list :dialect dialect)))
       (if reason
           :refused
           (marked (apply-edits text edits) selection)))))
@@ -60,6 +67,55 @@ the keyword :REFUSED."
 (defmacro is-edit (operation from to)
   "Check that OPERATION turns the marked text FROM into TO."
   `(is (equal ,to (edit ,operation ,from))))
+
+(defclass bracket-dialect (dialect) ()
+  (:documentation "A dialect of words and lists written ( ) or [ ]."))
+
+(defmethod delimiters ((dialect bracket-dialect))
+  "Brackets end a token."
+  "()[]")
+
+(defmethod scan-text ((dialect bracket-dialect) text &key features)
+  "Scan the words and the lists of TEXT, written with ( ) or [ ]."
+  (declare (ignore features))
+  (let ((i 0)
+        (n (length text)))
+    (labels ((skip-space ()
+               (loop :while (and (< i n)
+                                 (find (char text i) '(#\Space #\Newline)))
+                     :do (incf i)))
+             (read-form ()
+               (let ((start i)
+                     (char (char text i)))
+                 (cond ((find char "([")
+                        (incf i)
+                        (let ((children (read-forms (if (char= char #\()
+                                                        #\)
+                                                        #\]))))
+                          (make-node :list start i children nil)))
+                       (t
+                        (loop :while (and (< i n)
+                                          (not (find (char text i)
+                                                     " ()[]")))
+                              :do (incf i))
+                        (make-node :symbol start i '() nil)))))
+             (read-forms (closer)
+               (let ((forms '()))
+                 (loop (skip-space)
+                       (cond ((>= i n) (return))
+                             ((char= (char text i) closer)
+                              (incf i)
+                              (return))
+                             (t (push (read-form) forms))))
+                 (nreverse forms))))
+      (values (read-forms #\Nul) '()))))
+
+(defmacro is-bracket-edit (operation from to)
+  "Check that OPERATION turns the marked text FROM into TO, in a dialect
+with [ ] lists."
+  `(is (equal ,to (edit ,operation ,from
+                        (make-instance 'bracket-dialect
+                                       :name "Brackets")))))
 
 ;;; Moving
 
@@ -238,3 +294,21 @@ astral character is one character of Lisp."
   (dolist (operation (paredit-operations))
     (finishes (paredit-edit "" operation 0 0))
     (finishes (paredit-edit "(a (b c) d" operation 5 5))))
+
+;;; Square brackets
+
+(test paredit-square-brackets
+  "A list written with [ ] is a container like one written with ( )."
+  (is-bracket-edit "slurp-forward" "[a ^b] c d" "[a ^b c] d")
+  (is-bracket-edit "slurp-forward" "[^] foo" "[^foo]")
+  (is-bracket-edit "slurp-forward" "[a ^b" :refused)
+  (is-bracket-edit "slurp-backward" "x [a ^b]" "[x a ^b]")
+  (is-bracket-edit "barf-forward" "[a b ^c]" "[a b] ^c")
+  (is-bracket-edit "split" "[a b ^c d]" "[a b]^ [c d]")
+  (is-bracket-edit "join" "[a] ^[b]" "[a ^b]")
+  (is-bracket-edit "splice" "(a [b ^c d] e)" "(a b ^c d e)")
+  (is-bracket-edit "raise" "(a [b ^c d] e)" "(a ^c e)")
+  (is-bracket-edit "forward-up" "(a [b ^c] d)" "(a [b c]^ d)")
+  (is-bracket-edit "backward-delete" "(a [b]^ c)" "(a [b^] c)")
+  (is-bracket-edit "backward-delete" "(a [^] b)" "(a ^ b)")
+  (is-bracket-edit "forward-delete" "(a ^[b] c)" "(a [^b] c)"))
