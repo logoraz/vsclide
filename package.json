@@ -68,6 +68,18 @@
     ],
     "commands": [
       {
+        "command": "vsclide.newLispFile",
+        "title": "Common Lisp File"
+      },
+      {
+        "command": "vsclide.newSchemeFile",
+        "title": "Scheme File"
+      },
+      {
+        "command": "vsclide.newElispFile",
+        "title": "Emacs Lisp File"
+      },
+      {
         "command": "vsclide.indent",
         "title": "VSCLIDE: Indent Line or Region"
       },
@@ -974,6 +986,34 @@
       }
     ],
     "menus": {
+      "file/newFile": [
+        {
+          "command": "vsclide.newLispFile",
+          "group": "vsclide@1"
+        },
+        {
+          "command": "vsclide.newSchemeFile",
+          "group": "vsclide@2"
+        },
+        {
+          "command": "vsclide.newElispFile",
+          "group": "vsclide@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "vsclide.newLispFile",
+          "when": "false"
+        },
+        {
+          "command": "vsclide.newSchemeFile",
+          "when": "false"
+        },
+        {
+          "command": "vsclide.newElispFile",
+          "when": "false"
+        }
+      ],
       "editor/context": [
         {
           "command": "vsclide.evalTopLevelForm",

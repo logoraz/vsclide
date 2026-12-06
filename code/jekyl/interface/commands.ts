@@ -353,6 +353,12 @@ async function inspect(context: CommandContext): Promise<void> {
   await context.panel.inspectExpression(code, packageName);
 }
 
+/** Open an untitled editor whose language is LANGUAGE. */
+async function newFile(language: string): Promise<void> {
+  const document = await vscode.workspace.openTextDocument({ language });
+  await vscode.window.showTextDocument(document);
+}
+
 /**
  * Register the commands of package.json and return their disposables.
  * Evaluation commands refuse files that are not Common Lisp.
@@ -364,6 +370,9 @@ export function registerCommands(
     vscode.commands.registerCommand(`vsclide.${name}`, action);
 
   return [
+    register("newLispFile", () => newFile("commonlisp")),
+    register("newSchemeFile", () => newFile("scheme")),
+    register("newElispFile", () => newFile("emacs-lisp")),
     register("connect", () =>
       guarded(context, async () => {
         context.status.connecting();
