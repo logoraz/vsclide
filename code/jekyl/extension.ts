@@ -33,6 +33,13 @@ let ide: Ide | undefined;
 /** What the providers are for: Common Lisp files, saved or not. */
 const LISP: vscode.DocumentSelector = { language: "commonlisp" };
 
+/** What clide's reader colors: every dialect it reads. */
+const DIALECTS: vscode.DocumentSelector = [
+  { language: "commonlisp" },
+  { language: "scheme" },
+  { language: "emacs-lisp" },
+];
+
 /**
  * Return what launching the Lisp processes depends on. The Lisp
  * implementation comes from the vsclide.lisp.command setting.
@@ -165,7 +172,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ...paredit.register(),
     ...highlighting.register(),
     vscode.languages.registerDocumentSemanticTokensProvider(
-      LISP,
+      DIALECTS,
       highlighting,
       highlighting.legend,
     ),

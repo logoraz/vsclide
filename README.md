@@ -47,6 +47,8 @@ to get up and started with minimal setup!
   wrap, kill, join, split and transpose; clide's reader works out the
   edits, and the basics work in the editor alone. See
   [docs/keybindings.md](docs/keybindings.md).
+- **Other Lisps:** Scheme (Guile and Guix, gexps too) and Emacs Lisp
+  files get clide's highlighting and paredit, with no Lisp image needed.
 - **Syntax Highlighting:** its own grammar; your theme stays as it is.
   In addition, the Eclector arm reads your code and provides
   definitions and their names, parameters and where they are used, calls,

@@ -900,6 +900,7 @@ export class Ide {
   async documentSymbols(
     text: string,
     features?: string[],
+    languageId?: string,
   ): Promise<DocumentSymbol[] | undefined> {
     if (!this.session.running) {
       void this.session.ensure().catch(() => undefined);
@@ -907,7 +908,11 @@ export class Ide {
     }
     try {
       return parseDocumentSymbols(
-        await this.session.request("document/symbols", { text, features }),
+        await this.session.request("document/symbols", {
+          text,
+          features,
+          languageId,
+        }),
       );
     } catch {
       return undefined;
@@ -916,7 +921,8 @@ export class Ide {
 
   /**
    * Return what each part of TEXT is, as clide's reader finds it, with
-   * FEATURES deciding #+ and #-. Unlike documentSymbols this does not
+   * FEATURES deciding #+ and #-, read as the dialect LANGUAGEID names
+   * (Common Lisp when it is left out). Unlike documentSymbols this does not
    * start clide, which the extension starts when it activates; it
    * returns undefined while clide is not running, and when it cannot
    * answer.
@@ -924,11 +930,16 @@ export class Ide {
   async documentTokens(
     text: string,
     features?: string[],
+    languageId?: string,
   ): Promise<ReaderToken[] | undefined> {
     if (!this.session.running) return undefined;
     try {
       return parseTokens(
-        await this.session.request("document/tokens", { text, features }),
+        await this.session.request("document/tokens", {
+          text,
+          features,
+          languageId,
+        }),
       );
     } catch {
       return undefined;

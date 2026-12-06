@@ -55,6 +55,7 @@ export class Paredit {
       operation,
       document.offsetAt(selection.start),
       document.offsetAt(selection.end),
+      document.languageId,
     );
     if (!outcome.ok) {
       if (DELETES.has(operation)) {
@@ -92,13 +93,15 @@ export class Paredit {
   /**
    * Return what OPERATION comes to at START to END of TEXT: clide's
    * answer when it is running, and for the moves that it refuses, or
-   * when it is not running or fails, the editor's own.
+   * when it is not running or fails, the editor's own, which reads
+   * Common Lisp alone. LANGUAGEID names the dialect of the text.
    */
   private async outcome(
     text: string,
     operation: string,
     start: number,
     end: number,
+    languageId: string,
   ): Promise<Outcome> {
     if (this.session.state === "ready") {
       try {
@@ -108,12 +111,17 @@ export class Paredit {
             operation,
             start,
             end,
+            languageId,
           }),
         );
         if (reply && (reply.ok || !MOVES.has(operation))) return reply;
       } catch {
         // clide cannot answer; do what can be done here.
       }
+    }
+    // The editor-side scanner reads Common Lisp alone.
+    if (languageId !== "commonlisp") {
+      return { ok: false, reason: "clide is not ready" };
     }
     return localEdit(text, operation, start, end);
   }

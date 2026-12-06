@@ -122,3 +122,25 @@ test("every paredit operation has a command and a key in each key map", () => {
     assert.ok(shared || maps.length === 2, `${command}: ${maps.join(",")}`);
   }
 });
+
+test("structural editing keys work in every dialect clide reads", () => {
+  const dialects = ["commonlisp", "scheme", "emacs-lisp"];
+  for (const binding of bindings) {
+    if (!binding.command.startsWith("vsclide.paredit")) continue;
+    for (const id of dialects) {
+      assert.ok(binding.when.includes(id), `${binding.key} lacks ${id}`);
+    }
+  }
+});
+
+test("each language of the manifest has a configuration and grammar", () => {
+  const { languages, grammars } = manifest.contributes;
+  for (const language of languages) {
+    assert.ok(
+      grammars.some((g: { language: string }) => g.language === language.id),
+      `no grammar for ${language.id}`,
+    );
+    const file = MANIFEST.replace("package.json", language.configuration);
+    JSON.parse(readFileSync(file, "utf8"));
+  }
+});

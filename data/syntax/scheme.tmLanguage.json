@@ -1,0 +1,56 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Scheme",
+  "scopeName": "source.scheme",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#number" },
+    { "include": "#keyword" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.semicolon.commonlisp",
+          "match": ";.*$"
+        },
+        {
+          "name": "comment.block.commonlisp",
+          "begin": "#\\|",
+          "end": "\\|#",
+          "patterns": [{ "include": "#nested-block" }]
+        }
+      ]
+    },
+    "nested-block": {
+      "begin": "#\\|",
+      "end": "\\|#",
+      "patterns": [{ "include": "#nested-block" }]
+    },
+    "string": {
+      "name": "string.quoted.double.commonlisp",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.commonlisp",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "character": {
+      "name": "constant.character.commonlisp",
+      "match": "#\\\\(?:x[0-9a-fA-F]+|[A-Za-z]+|.)"
+    },
+    "number": {
+      "name": "constant.numeric.commonlisp",
+      "match": "(?<![^\\s()\\[\\]'`,;])[-+]?(?:\\d+/\\d+|\\d*\\.?\\d+(?:[eE][-+]?\\d+)?)(?![^\\s()\\[\\]'`,;])"
+    },
+    "keyword": {
+      "name": "constant.other.keyword.commonlisp",
+      "match": "#:[^\\s()\\[\\]'`,;]+"
+    }
+  }
+}

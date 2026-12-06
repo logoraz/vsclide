@@ -40,6 +40,30 @@
           ".cl"
         ],
         "configuration": "./data/syntax/language-configuration.json"
+      },
+      {
+        "id": "scheme",
+        "aliases": [
+          "Scheme"
+        ],
+        "extensions": [
+          ".scm",
+          ".ss",
+          ".sld",
+          ".sps"
+        ],
+        "configuration": "./data/syntax/scheme-configuration.json"
+      },
+      {
+        "id": "emacs-lisp",
+        "aliases": [
+          "Emacs Lisp",
+          "elisp"
+        ],
+        "extensions": [
+          ".el"
+        ],
+        "configuration": "./data/syntax/elisp-configuration.json"
       }
     ],
     "commands": [
@@ -491,12 +515,12 @@
       {
         "command": "vsclide.pareditBackwardDelete",
         "key": "backspace",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && !editorHasSelection && !editorHasMultipleSelections"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && !editorHasSelection && !editorHasMultipleSelections"
       },
       {
         "command": "vsclide.pareditForwardDelete",
         "key": "delete",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && !editorHasSelection && !editorHasMultipleSelections"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && !editorHasSelection && !editorHasMultipleSelections"
       },
       {
         "command": "vsclide.evalTopLevelForm",
@@ -571,117 +595,117 @@
       {
         "command": "vsclide.pareditForwardSexp",
         "key": "ctrl+alt+p f",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBackwardSexp",
         "key": "ctrl+alt+p b",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditForwardUp",
         "key": "ctrl+alt+p n",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBackwardUp",
         "key": "ctrl+alt+p u",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditForwardDown",
         "key": "ctrl+alt+p d",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBackwardDown",
         "key": "ctrl+alt+p p",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditExpandSelection",
         "key": "ctrl+alt+p e",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSlurpForward",
         "key": "ctrl+alt+p right",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBarfForward",
         "key": "ctrl+alt+p left",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSlurpBackward",
         "key": "ctrl+alt+p shift+left",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBarfBackward",
         "key": "ctrl+alt+p shift+right",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSplice",
         "key": "ctrl+alt+p s",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSpliceKillingBackward",
         "key": "ctrl+alt+p up",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSpliceKillingForward",
         "key": "ctrl+alt+p down",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditRaise",
         "key": "ctrl+alt+p r",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditWrapRound",
         "key": "ctrl+alt+p shift+9",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditWrapSquare",
         "key": "ctrl+alt+p [",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditKillSexp",
         "key": "ctrl+alt+p k",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditBackwardKillSexp",
         "key": "ctrl+alt+p backspace",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditKillLine",
         "key": "ctrl+alt+p l",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditJoin",
         "key": "ctrl+alt+p j",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditSplit",
         "key": "ctrl+alt+p x",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.pareditTranspose",
         "key": "ctrl+alt+p t",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
       },
       {
         "command": "vsclide.debugContinue",
@@ -786,137 +810,137 @@
       {
         "command": "vsclide.pareditForwardSexp",
         "key": "ctrl+alt+f",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBackwardSexp",
         "key": "ctrl+alt+b",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditForwardUp",
         "key": "ctrl+alt+n",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBackwardUp",
         "key": "ctrl+alt+u",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditForwardDown",
         "key": "ctrl+alt+d",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBackwardDown",
         "key": "ctrl+alt+p",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditExpandSelection",
         "key": "ctrl+alt+space",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSlurpForward",
         "key": "ctrl+shift+0",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSlurpForward",
         "key": "ctrl+right",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBarfForward",
         "key": "ctrl+shift+]",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBarfForward",
         "key": "ctrl+left",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSlurpBackward",
         "key": "ctrl+shift+9",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSlurpBackward",
         "key": "ctrl+alt+left",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBarfBackward",
         "key": "ctrl+shift+[",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBarfBackward",
         "key": "ctrl+alt+right",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSplice",
         "key": "alt+s",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSpliceKillingBackward",
         "key": "alt+up",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSpliceKillingForward",
         "key": "alt+down",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditRaise",
         "key": "alt+r",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditWrapRound",
         "key": "alt+shift+9",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditWrapSquare",
         "key": "alt+[",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditKillSexp",
         "key": "ctrl+alt+k",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditBackwardKillSexp",
         "key": "ctrl+alt+backspace",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditKillLine",
         "key": "ctrl+k",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditJoin",
         "key": "alt+shift+j",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditSplit",
         "key": "alt+shift+s",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.pareditTranspose",
         "key": "ctrl+alt+t",
-        "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "vsclide.debugContinue",
@@ -1018,6 +1042,16 @@
         "language": "commonlisp",
         "scopeName": "source.commonlisp",
         "path": "./data/syntax/commonlisp.tmLanguage.json"
+      },
+      {
+        "language": "scheme",
+        "scopeName": "source.scheme",
+        "path": "./data/syntax/scheme.tmLanguage.json"
+      },
+      {
+        "language": "emacs-lisp",
+        "scopeName": "source.elisp",
+        "path": "./data/syntax/elisp.tmLanguage.json"
       }
     ],
     "configurationDefaults": {
@@ -1188,6 +1222,12 @@
         ]
       },
       "[commonlisp]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[scheme]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[emacs-lisp]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -1364,6 +1404,232 @@
     "semanticTokenScopes": [
       {
         "language": "commonlisp",
+        "scopes": {
+          "comment": [
+            "comment.line.semicolon.commonlisp"
+          ],
+          "blockComment": [
+            "comment.block.commonlisp"
+          ],
+          "string": [
+            "string.quoted.double.commonlisp"
+          ],
+          "escape": [
+            "constant.character.escape.commonlisp"
+          ],
+          "character": [
+            "constant.character.commonlisp"
+          ],
+          "number": [
+            "constant.numeric.commonlisp"
+          ],
+          "quote": [
+            "keyword.operator.quote.commonlisp"
+          ],
+          "functionQuote": [
+            "keyword.operator.function.commonlisp"
+          ],
+          "readerMacro": [
+            "keyword.operator.commonlisp"
+          ],
+          "featureTest": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureOperator": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureName": [
+            "constant.other.feature.commonlisp"
+          ],
+          "suppressed": [
+            "comment.block.commonlisp"
+          ],
+          "special": [
+            "keyword.control.commonlisp"
+          ],
+          "macro": [
+            "keyword.control.commonlisp"
+          ],
+          "definer": [
+            "storage.type.function.commonlisp"
+          ],
+          "definerVariable": [
+            "storage.type.commonlisp"
+          ],
+          "definerType": [
+            "storage.type.class.commonlisp"
+          ],
+          "functionName": [
+            "entity.name.function.commonlisp"
+          ],
+          "variableName": [
+            "entity.name.variable.commonlisp"
+          ],
+          "typeName": [
+            "entity.name.type.commonlisp"
+          ],
+          "packageName": [
+            "entity.name.namespace.defined.commonlisp"
+          ],
+          "packageNameKeyword": [
+            "entity.name.namespace.defined.keyword.commonlisp"
+          ],
+          "lambdaKeyword": [
+            "storage.modifier.lambda-list.commonlisp"
+          ],
+          "keywordSymbol": [
+            "constant.other.keyword.commonlisp"
+          ],
+          "namespace": [
+            "entity.name.namespace.commonlisp"
+          ],
+          "constantLanguage": [
+            "constant.language.commonlisp"
+          ],
+          "constantOther": [
+            "constant.other.commonlisp"
+          ],
+          "specialVariable": [
+            "variable.other.special.commonlisp"
+          ],
+          "uninterned": [
+            "constant.other.uninterned.commonlisp"
+          ],
+          "barSymbol": [
+            "variable.other.commonlisp"
+          ],
+          "parameter": [
+            "variable.parameter.commonlisp"
+          ],
+          "localVariable": [
+            "variable.other.local.commonlisp"
+          ],
+          "localFunction": [
+            "entity.name.function.local.commonlisp"
+          ],
+          "functionCall": [
+            "entity.name.function.call.commonlisp"
+          ],
+          "typeReference": [
+            "support.class.commonlisp"
+          ]
+        }
+      },
+      {
+        "language": "scheme",
+        "scopes": {
+          "comment": [
+            "comment.line.semicolon.commonlisp"
+          ],
+          "blockComment": [
+            "comment.block.commonlisp"
+          ],
+          "string": [
+            "string.quoted.double.commonlisp"
+          ],
+          "escape": [
+            "constant.character.escape.commonlisp"
+          ],
+          "character": [
+            "constant.character.commonlisp"
+          ],
+          "number": [
+            "constant.numeric.commonlisp"
+          ],
+          "quote": [
+            "keyword.operator.quote.commonlisp"
+          ],
+          "functionQuote": [
+            "keyword.operator.function.commonlisp"
+          ],
+          "readerMacro": [
+            "keyword.operator.commonlisp"
+          ],
+          "featureTest": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureOperator": [
+            "keyword.control.conditional.commonlisp"
+          ],
+          "featureName": [
+            "constant.other.feature.commonlisp"
+          ],
+          "suppressed": [
+            "comment.block.commonlisp"
+          ],
+          "special": [
+            "keyword.control.commonlisp"
+          ],
+          "macro": [
+            "keyword.control.commonlisp"
+          ],
+          "definer": [
+            "storage.type.function.commonlisp"
+          ],
+          "definerVariable": [
+            "storage.type.commonlisp"
+          ],
+          "definerType": [
+            "storage.type.class.commonlisp"
+          ],
+          "functionName": [
+            "entity.name.function.commonlisp"
+          ],
+          "variableName": [
+            "entity.name.variable.commonlisp"
+          ],
+          "typeName": [
+            "entity.name.type.commonlisp"
+          ],
+          "packageName": [
+            "entity.name.namespace.defined.commonlisp"
+          ],
+          "packageNameKeyword": [
+            "entity.name.namespace.defined.keyword.commonlisp"
+          ],
+          "lambdaKeyword": [
+            "storage.modifier.lambda-list.commonlisp"
+          ],
+          "keywordSymbol": [
+            "constant.other.keyword.commonlisp"
+          ],
+          "namespace": [
+            "entity.name.namespace.commonlisp"
+          ],
+          "constantLanguage": [
+            "constant.language.commonlisp"
+          ],
+          "constantOther": [
+            "constant.other.commonlisp"
+          ],
+          "specialVariable": [
+            "variable.other.special.commonlisp"
+          ],
+          "uninterned": [
+            "constant.other.uninterned.commonlisp"
+          ],
+          "barSymbol": [
+            "variable.other.commonlisp"
+          ],
+          "parameter": [
+            "variable.parameter.commonlisp"
+          ],
+          "localVariable": [
+            "variable.other.local.commonlisp"
+          ],
+          "localFunction": [
+            "entity.name.function.local.commonlisp"
+          ],
+          "functionCall": [
+            "entity.name.function.call.commonlisp"
+          ],
+          "typeReference": [
+            "support.class.commonlisp"
+          ]
+        }
+      },
+      {
+        "language": "emacs-lisp",
         "scopes": {
           "comment": [
             "comment.line.semicolon.commonlisp"

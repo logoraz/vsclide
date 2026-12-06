@@ -249,11 +249,44 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     ) {
       return cached.tokens;
     }
-    const tokens = await this.ide.documentTokens(document.getText(), names);
+    const tokens = await this.ide.documentTokens(
+      document.getText(),
+      names,
+      document.languageId,
+    );
     if (tokens) {
       this.cached = { uri, version: document.version, features, tokens };
     }
     return tokens;
+  }
+
+  /**
+   * Return the semantic tokens of DOCUMENT, a file of a dialect other
+   * than Common Lisp, built in BUILDER. Only clide's reader colors it:
+   * there is no image to ask about macros or types, and no features. It
+   * has no tokens until clide runs; the grammar colors it meanwhile.
+   */
+  private async otherDialect(
+    document: vscode.TextDocument,
+    builder: vscode.SemanticTokensBuilder,
+  ): Promise<vscode.SemanticTokens> {
+    const text = document.getText();
+    const tokens = await this.readerTokens(document);
+    if (tokens) {
+      const spans = layered(text, tokens, {
+        isMacro: () => false,
+        suppressed: false,
+      });
+      for (const piece of byLine(text, spans)) {
+        builder.push(
+          piece.line,
+          piece.char,
+          piece.length,
+          TOKEN_TYPES.indexOf(piece.kind),
+        );
+      }
+    }
+    return builder.build();
   }
 
   async provideDocumentSemanticTokens(
@@ -265,6 +298,9 @@ export class Highlighting implements vscode.DocumentSemanticTokensProvider {
     const reader = config.get<boolean>("reader", true);
     const builder = new vscode.SemanticTokensBuilder(this.legend);
     const text = document.getText();
+    if (document.languageId !== "commonlisp") {
+      return this.otherDialect(document, builder);
+    }
     const tokens = reader ? await this.readerTokens(document) : undefined;
     let spans: Span[];
     if (tokens) {

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Emacs Lisp",
+  "scopeName": "source.elisp",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#number" },
+    { "include": "#keyword" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.semicolon.commonlisp",
+      "match": ";.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.commonlisp",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.commonlisp",
+          "match": "\\\\(?:.|\\n)"
+        }
+      ]
+    },
+    "character": {
+      "name": "constant.character.commonlisp",
+      "match": "\\?(?:\\\\(?:[CMSHsA]-|\\^)*(?:[xuU][0-9a-fA-F]+|N\\{[^}]*\\}|[0-7]{1,3}|.)|[^\\s\\\\])"
+    },
+    "number": {
+      "name": "constant.numeric.commonlisp",
+      "match": "(?<![^\\s()\\[\\]'`,;])[-+]?(?:\\d+\\.?|\\d*\\.\\d+)(?:[eE][-+]?\\d+)?(?![^\\s()\\[\\]'`,;])"
+    },
+    "keyword": {
+      "name": "constant.other.keyword.commonlisp",
+      "match": "(?<![^\\s()\\[\\]'`,;]):[^\\s()\\[\\]'`,;]+"
+    }
+  }
+}
