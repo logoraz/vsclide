@@ -22,7 +22,7 @@
                 #:register-indentation-methods)
   (:import-from :clide/extension/indentation
                 #:register-user-indentation-methods)
-  (:import-from :clide/reader/document
+  (:import-from :clide/sexp/document
                 #:register-document-methods)
   (:import-from :clide/extension/config
                 #:register-config-methods)

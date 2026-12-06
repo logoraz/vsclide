@@ -1,8 +1,8 @@
-(defpackage :clide/tests/reader/tokens
+(defpackage :clide/tests/sexp/tokens
   (:use :cl :5am)
   (:import-from :clide/tests/suite
-                #:reader-suite)
-  (:import-from :clide/reader/tokens
+                #:sexp-suite)
+  (:import-from :clide/sexp/tokens
                 #:tokenize
                 #:token-start
                 #:token-end
@@ -11,12 +11,12 @@
                 #:typed)
   (:documentation "Tokens: what the reader makes of Lisp text."))
 
-(in-package :clide/tests/reader/tokens)
+(in-package :clide/tests/sexp/tokens)
 
 
 ;;; Code:
 
-(in-suite reader-suite)
+(in-suite sexp-suite)
 
 (test tokens-definition
   "A definition has its head, its name and its parameters told apart."

@@ -1,36 +1,78 @@
-(defpackage :clide/reader/tokens
+(defpackage :clide/sexp/tokens
   (:use :cl)
-  (:import-from :clide/reader/reader
-                #:scan
+  (:import-from :clide/sexp/node
                 #:node-kind
                 #:node-start
                 #:node-end
                 #:node-children)
-  (:import-from :clide/reader/lexicon
-                #:lambda-keyword-p
-                #:loop-keyword-p
-                #:standard-type-p
-                #:strip-package)
-  (:import-from :clide/reader/forms
-                #:find-form
+  (:import-from :clide/sexp/dialect
+                #:dialect
+                #:dialect-forms
+                #:default-dialect
+                #:scan-text
+                #:*dialect*)
+  (:import-from :clide/sexp/forms
+                #:lookup-form
                 #:form-role
                 #:form-kind
                 #:form-shape
-                #:form-code-keys
                 #:form-lambda-keys
                 #:form-slot-keys)
   (:export #:tokenize
            #:token-start
            #:token-end
            #:token-type)
+  ;; The hooks of a dialect
+  (:export #:spelling-type
+           #:lambda-list-keyword-p
+           #:symbol-prefix-end
+           #:strip-prefix
+           #:special-symbol
+           #:skipped-type
+           #:head-form
+           #:walk-dispatch
+           #:walk-binder
+           #:walk-shape
+           #:walk-name-option
+           #:walk-specializer)
+  ;; What the hooks of a dialect walk with
+  (:export #:*text*
+           #:*quoted*
+           #:*locals*
+           #:emit
+           #:emit-node
+           #:emit-symbol
+           #:text-of
+           #:code-children
+           #:symbol-node-p
+           #:variable-node-p
+           #:list-node-p
+           #:bare-name
+           #:trim-end
+           #:bind
+           #:bound
+           #:walk
+           #:walk-all
+           #:walk-code
+           #:walk-datum
+           #:walk-datum-all
+           #:walk-symbol
+           #:walk-body
+           #:walk-skipped-children
+           #:lambda-list-names
+           #:plain-names)
   (:documentation "Color tokens for Lisp source text, from the reader.
 
 TOKENIZE says what each part of a text is: a comment, a string, a
 definition and the name it defines, a parameter and where it is used,
 the head of a call.  The types are the names of the semantic tokens
-jekyl legends; the text is not evaluated and no image is asked."))
+jekyl legends; the text is not evaluated and no image is asked.
 
-(in-package :clide/reader/tokens)
+The walk is the same for every dialect.  What a dialect spells its own
+way, or does with a form of its own, is a method on one of the hooks,
+which the dialect defines in its own arm."))
+
+(in-package :clide/sexp/tokens)
 
 
 ;;; Code:
@@ -77,10 +119,99 @@ and token type.")
 (defun symbol-node-p (node)
   "True when NODE is a symbol or a keyword."
   (member (node-kind node) '(:symbol :keyword)))
-
 (defun bare-name (node)
   "Return the lower case name of the symbol NODE, without a package."
-  (string-downcase (strip-package (text-of node))))
+  (string-downcase (strip-prefix *dialect* (text-of node))))
+
+
+;;; Hooks
+;;;
+;;; What differs from one dialect to the next.  The methods here are for
+;;; every dialect; a dialect adds its own methods in its own arm.
+
+(defgeneric spelling-type (dialect lower)
+  (:documentation "Return the token type the name LOWER, lower case and
+without a package, has by its spelling alone, as a constant, or NIL.")
+  (:method ((dialect dialect) lower)
+    (declare (ignore lower))
+    nil))
+
+(defgeneric lambda-list-keyword-p (dialect lower)
+  (:documentation "True when the name LOWER, lower case and without a
+package, is a word of a lambda list that is no parameter, as &optional.")
+  (:method ((dialect dialect) lower)
+    (declare (ignore lower))
+    nil))
+
+(defgeneric symbol-prefix-end (dialect name)
+  (:documentation "Return where the package prefix of the symbol NAME
+ends, or NIL when it has none.")
+  (:method ((dialect dialect) name)
+    (declare (ignore name))
+    nil))
+
+(defgeneric strip-prefix (dialect name)
+  (:documentation "Return the symbol NAME without its package prefix.")
+  (:method ((dialect dialect) name)
+    name))
+
+(defgeneric special-symbol (dialect node text)
+  (:documentation "Record the symbol NODE, written TEXT, when its
+spelling makes it a kind of symbol of its own, and return true.")
+  (:method ((dialect dialect) node text)
+    (declare (ignore node text))
+    nil))
+
+(defgeneric skipped-type (dialect first second)
+  (:documentation "Return the token type of skipped input that begins
+with the characters FIRST and SECOND, the latter possibly NIL, or NIL
+when it is no comment.")
+  (:method ((dialect dialect) first second)
+    (cond ((char= first #\;) "comment")
+          ((and (char= first #\#) (eql second #\|)) "blockComment"))))
+
+(defgeneric head-form (dialect text)
+  (:documentation "Return what the table of DIALECT knows of the form
+written TEXT, or NIL.")
+  (:method ((dialect dialect) text)
+    (let ((table (dialect-forms dialect)))
+      (and table (lookup-form table text)))))
+
+(defgeneric walk-dispatch (dialect node)
+  (:documentation "Walk NODE, a form that begins with #, a reader macro
+of DIALECT.")
+  (:method ((dialect dialect) node)
+    (walk-skipped-children node)
+    (let* ((start (node-start node))
+           (children (code-children node))
+           (prefix-end (if children
+                           (node-start (first children))
+                           (node-end node))))
+      (emit start (trim-end start prefix-end) "readerMacro")
+      (let ((*quoted* t))
+        (walk-all children)))))
+
+(defgeneric walk-binder (dialect shape parts)
+  (:documentation "Walk PARTS, the nodes after the head of a binding
+form of SHAPE, which the forms table names.  See binding forms."))
+
+(defgeneric walk-shape (dialect shape parts form)
+  (:documentation "Walk PARTS, the nodes after the name of a definition
+form of SHAPE, which the forms table names; FORM is what it says of it."))
+
+(defgeneric walk-name-option (dialect shape option form)
+  (:documentation "Walk OPTION, one of the items that follow the name of
+a definition when the name is written as a list, as (defstruct (point
+...)).  The default is data.")
+  (:method ((dialect dialect) shape option form)
+    (declare (ignore shape form))
+    (walk-datum option)))
+
+(defgeneric walk-specializer (dialect node)
+  (:documentation "Walk NODE, the specializer of a parameter.  The
+default is data.")
+  (:method ((dialect dialect) node)
+    (walk-datum node)))
 
 
 ;;; Skipped input
@@ -95,18 +226,16 @@ START."
   end)
 
 (defun walk-skipped (node)
-  "Record NODE, input the reader skipped: a comment, or a branch that
-#+ or #- removes.  Anything else, as a stray parenthesis, is left."
+  "Record NODE, input the reader skipped: a comment, or whatever else the
+dialect says is one.  Anything else, as a stray parenthesis, is left."
   (let* ((start (node-start node))
          (end (trim-end start (node-end node)))
          (first (char *text* start))
          (second (and (< (1+ start) (length *text*))
-                      (char *text* (1+ start)))))
-    (cond ((char= first #\;) (emit start end "comment"))
-          ((and (char= first #\#) (eql second #\|))
-           (emit start end "blockComment"))
-          ((and (char= first #\#) (member second '(#\+ #\-)))
-           (emit start end "suppressed")))))
+                      (char *text* (1+ start))))
+         (type (skipped-type *dialect* first second)))
+    (when type
+      (emit start end type))))
 
 (defun walk-skipped-children (node)
   "Record the comments among the children of NODE."
@@ -117,37 +246,11 @@ START."
 
 ;;; Atoms
 
-(defun static-type (lower)
-  "Return the token type the name LOWER, lower case and without a
-package, has by its spelling alone, or NIL."
-  (let ((n (length lower)))
-    (cond ((or (string= lower "t") (string= lower "nil"))
-           "constantLanguage")
-          ((and (> n 2) (char= (char lower 0) #\+)
-                (char= (char lower (1- n)) #\+))
-           "constantOther")
-          ((and (> n 2) (char= (char lower 0) #\*)
-                (char= (char lower (1- n)) #\*))
-           "specialVariable")
-          ((lambda-keyword-p lower) "lambdaKeyword"))))
-
-(defun uninterned-p (text)
-  "True when TEXT is written #:name."
-  (and (>= (length text) 2) (string= "#:" text :end2 2)))
-
-(defun package-prefix-end (name)
-  "Return where the package prefix of NAME ends, the position of the
-last colon, or NIL when it has none."
-  (let ((colon (position #\: name :from-end t)))
-    (and colon (plusp colon)
-         (not (member (char name 0) '(#\# #\|)))
-         colon)))
-
 (defun emit-symbol (node type)
   "Record the symbol NODE as TYPE, its package prefix, if any, as a
 namespace."
   (let* ((text (text-of node))
-         (colon (package-prefix-end text))
+         (colon (symbol-prefix-end *dialect* text))
          (start (node-start node)))
     (cond (colon
            (emit start (+ start colon) "namespace")
@@ -161,16 +264,13 @@ say it is."
     (cond ((eq :keyword (node-kind node))
            (emit-node node "keywordSymbol"))
           ((string= text ".") nil)
-          ((uninterned-p text)
-           (emit-node node "uninterned"))
-          ((char= (char text 0) #\|)
-           (emit-node node "barSymbol"))
+          ((special-symbol *dialect* node text))
           (t
            (let* ((lower (bare-name node))
                   (local (and (not *quoted*)
                               (cdr (assoc lower *locals*
                                           :test #'string=))))
-                  (type (or (static-type lower) local)))
+                  (type (or (spelling-type *dialect* lower) local)))
              (when type
                (emit-symbol node type)))))))
 
@@ -208,40 +308,6 @@ say it is."
   (let ((*quoted* t))
     (walk node)))
 
-(defun walk-feature (node)
-  "Walk NODE, the feature expression after #+ or #-."
-  (case (node-kind node)
-    (:list
-     (walk-skipped-children node)
-     (dolist (child (code-children node))
-       (walk-feature child)))
-    ((:symbol :keyword)
-     (emit-node node
-                (if (member (bare-name node) '("and" "or" "not")
-                            :test #'string=)
-                    "featureOperator"
-                    "featureName")))))
-
-(defun walk-dispatch (node)
-  "Walk NODE, a form that begins with #: #+, #-, or another reader macro."
-  (walk-skipped-children node)
-  (let* ((start (node-start node))
-         (second (and (< (1+ start) (length *text*))
-                      (char *text* (1+ start))))
-         (children (code-children node)))
-    (cond ((member second '(#\+ #\-))
-           (emit start (+ start 2) "featureTest")
-           (when children
-             (walk-feature (first children))
-             (walk-all (rest children))))
-          (t
-           (let ((prefix-end (if children
-                                 (node-start (first children))
-                                 (node-end node))))
-             (emit start (trim-end start prefix-end) "readerMacro")
-             (let ((*quoted* t))
-               (walk-all children)))))))
-
 (defun walk-quote (node)
   "Walk NODE, a quoted form: 'x `x ,x ,@x or #'x."
   (walk-skipped-children node)
@@ -275,7 +341,7 @@ say it is."
     (:vector (walk-skipped-children node)
      (let ((*quoted* t))
        (walk-all (code-children node))))
-    (:dispatch (walk-dispatch node))
+    (:dispatch (walk-dispatch *dialect* node))
     (:list (walk-skipped-children node)
      (if *quoted*
          (walk-all (code-children node))
@@ -300,39 +366,6 @@ say it is."
 *LOCALS*."
   (cons (bind node type) type))
 
-(defun walk-type-name (node)
-  "Record the symbol NODE, which refers to a type.  A constant by its
-spelling, as t, is that; a type the standard defines is a type
-reference.  Any other is a type candidate, which the reader cannot know
-and the running Lisp may say is a type."
-  (let ((name (bare-name node)))
-    (emit-symbol node (cond ((static-type name))
-                            ((standard-type-p name) "typeReference")
-                            (t "typeCandidate")))))
-
-(defun walk-type-names (node)
-  "Walk NODE, a type name or a list of them."
-  (cond ((list-node-p node)
-         (walk-skipped-children node)
-         (dolist (item (code-children node))
-           (walk-type-names item)))
-        ((variable-node-p node) (walk-type-name node))
-        (t (walk-datum node))))
-
-(defun walk-specializer (node)
-  "Walk NODE, the specializer of a parameter: a type name, or a list of
-an operator and the forms it takes, as (eql form)."
-  (cond ((and (list-node-p node) (code-children node))
-         (walk-skipped-children node)
-         (let ((items (code-children node)))
-           (if (symbol-node-p (first items))
-               (walk-type-name (first items))
-               (walk-datum (first items)))
-           (dolist (item (rest items))
-             (walk-code item))))
-        ((variable-node-p node) (walk-type-name node))
-        (t (walk-datum node))))
-
 (defun lambda-list-names (node &optional specialized)
   "Record the lambda list NODE: its parameters, its keywords and the
 code of its defaults.  Return the names bound, as an alist of name and
@@ -343,7 +376,8 @@ a list of the name and a specializer."
                (walk-skipped-children list)
                (dolist (item (code-children list))
                  (cond ((variable-node-p item)
-                        (cond ((lambda-keyword-p (bare-name item))
+                        (cond ((lambda-list-keyword-p *dialect*
+                                                      (bare-name item))
                                (setf specialized nil)
                                (emit-node item "lambdaKeyword"))
                               (t (push (bound item "parameter") names))))
@@ -358,7 +392,7 @@ a list of the name and a specializer."
                                  (push (bound (first parts) "parameter")
                                        names)
                                  (when (rest parts)
-                                   (walk-specializer (second parts)))
+                                   (walk-specializer *dialect* (second parts)))
                                  (walk-datum-all (cddr parts)))
                                 ((and parts (variable-node-p (first parts)))
                                  (push (bound (first parts) "parameter")
@@ -411,7 +445,6 @@ a list of names, in scope as well."
 (defun list-node-p (node)
   "True when NODE is a list."
   (and node (eq :list (node-kind node))))
-
 
 ;;; Binding forms
 ;;;
@@ -496,91 +529,47 @@ clause is a list of forms, not a call."
                    (t (walk-body (list end) names))))))
         (t (walk-all parts))))
 
-(defun walk-clauses (parts)
-  "Shape :clauses: form (name (var...) body...)..., as handler-case."
-  (walk-all (remove nil (list (first parts))))
-  (dolist (clause (rest parts))
-    (cond ((list-node-p clause)
-           (walk-skipped-children clause)
-           (let* ((items (code-children clause))
-                  (head (first items))
-                  (vars (second items)))
-             (when (and head (eq :keyword (node-kind head)))
-               (walk-symbol head))
-             (if (list-node-p vars)
-                 (walk-body (cddr items) (lambda-list-names vars))
-                 (walk-all (rest items)))))
-          (t (walk clause)))))
-
-(defun walk-handlers (parts)
-  "Shape :handlers: ((type form)...) body, as handler-bind."
-  (cond ((list-node-p (first parts))
-         (walk-skipped-children (first parts))
-         (dolist (clause (code-children (first parts)))
-           (if (list-node-p clause)
-               (walk-all (rest (code-children clause)))
-               (walk clause)))
-         (walk-all (rest parts)))
-        (t (walk-all parts))))
-
 (defun walk-names (parts)
   "Shape :names: (name...) body, as with-gensyms."
   (cond ((list-node-p (first parts))
          (walk-body (rest parts) (plain-names (first parts))))
         (t (walk-all parts))))
 
-(defun loop-variables (node)
-  "Record the loop variable NODE, a symbol or a list of them, as bound,
-and return the names bound."
-  (cond ((variable-node-p node)
-         (list (bound node "localVariable")))
-        ((list-node-p node) (plain-names node))))
+(defmethod walk-binder ((dialect dialect) (shape (eql :let)) parts)
+  "Walk PARTS as the shape :let."
+  (walk-let parts))
 
-(defun walk-loop (parts)
-  "Shape :loop: the clauses of loop.  Its words are special, the
-variables after for, as, with and into, and the one in using, are bound,
-and everything else is code with those variables in scope."
-  (let ((names '())
-        (binding '())
-        (after nil))
-    ;; The variables are bound for the whole loop, so they come first.
-    (dolist (part parts)
-      (cond ((and (member after '("for" "as" "with" "into") :test #'equal)
-                  (or (variable-node-p part) (list-node-p part)))
-             (setf names (append (loop-variables part) names))
-             (push part binding)
-             (setf after nil))
-            ((and (equal after "using") (list-node-p part))
-             (let ((var (second (code-children part))))
-               (when (and var (variable-node-p var))
-                 (push (bound var "localVariable") names)))
-             (push part binding)
-             (setf after nil))
-            ((and (variable-node-p part) (loop-keyword-p (text-of part)))
-             (setf after (bare-name part)))
-            (t (setf after nil))))
-    (let ((*locals* (append names *locals*)))
-      (dolist (part parts)
-        (cond ((member part binding))
-              ((and (variable-node-p part) (loop-keyword-p (text-of part)))
-               (emit-node part "special"))
-              (t (walk part)))))))
+(defmethod walk-binder ((dialect dialect) (shape (eql :simple)) parts)
+  "Walk PARTS as the shape :simple."
+  (walk-simple parts))
 
-(defun walk-binder (shape parts)
-  "Walk PARTS, the nodes after the head of a binding form of SHAPE."
-  (ecase shape
-    (:let (walk-let parts))
-    (:simple (walk-simple parts))
-    (:values (walk-values parts))
-    (:destructure (walk-destructure parts))
-    (:lambda (walk-lambda parts))
-    (:functions (walk-functions parts nil))
-    (:recursive (walk-functions parts t))
-    (:do (walk-do parts))
-    (:clauses (walk-clauses parts))
-    (:handlers (walk-handlers parts))
-    (:names (walk-names parts))
-    (:loop (walk-loop parts))))
+(defmethod walk-binder ((dialect dialect) (shape (eql :values)) parts)
+  "Walk PARTS as the shape :values."
+  (walk-values parts))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :destructure)) parts)
+  "Walk PARTS as the shape :destructure."
+  (walk-destructure parts))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :lambda)) parts)
+  "Walk PARTS as the shape :lambda."
+  (walk-lambda parts))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :functions)) parts)
+  "Walk PARTS as the shape :functions."
+  (walk-functions parts nil))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :recursive)) parts)
+  "Walk PARTS as the shape :recursive."
+  (walk-functions parts t))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :do)) parts)
+  "Walk PARTS as the shape :do."
+  (walk-do parts))
+
+(defmethod walk-binder ((dialect dialect) (shape (eql :names)) parts)
+  "Walk PARTS as the shape :names."
+  (walk-names parts))
 
 
 ;;; Definitions
@@ -590,85 +579,38 @@ and everything else is code with those variables in scope."
   (dolist (node nodes)
     (walk-datum node)))
 
-(defun code-key-p (node keys)
-  "True when NODE is a keyword whose lower case spelling is in KEYS."
-  (and (eq :keyword (node-kind node))
-       (member (bare-name node) keys :test #'string=)
-       t))
+(defun walk-lambda-list-shape (parts specialized)
+  "Walk PARTS, what follows the name of a definition with a lambda list:
+any qualifiers, the lambda list and the body.  When SPECIALIZED, a
+required parameter may be a list of the name and a specializer."
+  (let ((list (find :list parts :key #'node-kind)))
+    (if list
+        (let ((before (subseq parts 0 (position list parts)))
+              (after (rest (member list parts))))
+          (walk-datum-all before)
+          (walk-body after (lambda-list-names list specialized)))
+        (walk-all parts))))
 
-(defun walk-class-slot (node keys)
-  "Walk NODE, a slot of a class: a name, or a list of the name and
-options.  The form after a keyword of KEYS is code, the rest data."
-  (cond ((list-node-p node)
-         (walk-skipped-children node)
-         (let ((code nil))
-           (dolist (item (code-children node))
-             (cond (code (walk-code item)
-                         (setf code nil))
-                   (t (walk-datum item)
-                      (setf code (code-key-p item keys)))))))
-        (t (walk-datum node))))
+(defmethod walk-shape ((dialect dialect) (shape (eql :lambda-list))
+                       parts form)
+  "Walk PARTS as a lambda list, then code."
+  (declare (ignore form))
+  (walk-lambda-list-shape parts nil))
 
-(defun walk-class-option (node keys)
-  "Walk NODE, an option of a class: a list of a keyword and its
-arguments, which are code when the keyword is one of KEYS."
-  (cond ((list-node-p node)
-         (walk-skipped-children node)
-         (let ((items (code-children node)))
-           (when items
-             (walk-datum (first items))
-             (if (code-key-p (first items) keys)
-                 (dolist (item (rest items))
-                   (walk-code item))
-                 (walk-datum-all (rest items))))))
-        (t (walk-datum node))))
+(defmethod walk-shape ((dialect dialect) (shape (eql :method)) parts form)
+  "Walk PARTS as :lambda-list, but a parameter may be specialized."
+  (declare (ignore form))
+  (walk-lambda-list-shape parts t))
 
-(defun walk-class (parts keys)
-  "Walk PARTS, the nodes after the name of a class: its superclasses,
-its slots and its options, the code being what KEYS say."
-  (when parts
-    (walk-type-names (first parts)))
-  (let ((slots (second parts)))
-    (cond ((list-node-p slots)
-           (walk-skipped-children slots)
-           (dolist (slot (code-children slots))
-             (walk-class-slot slot keys)))
-          (slots (walk-datum slots))))
-  (dolist (option (cddr parts))
-    (walk-class-option option keys)))
+(defmethod walk-shape ((dialect dialect) (shape (eql :code)) parts form)
+  "Walk PARTS as code."
+  (declare (ignore form))
+  (walk-all parts))
 
-(defun walk-struct-slot (node)
-  "Walk NODE, a slot of a structure: a name, or a list of the name, its
-default, which is code, and its options, which are data."
-  (cond ((list-node-p node)
-         (walk-skipped-children node)
-         (let ((items (code-children node)))
-           (when items
-             (walk-datum (first items)))
-           (when (rest items)
-             (walk-code (second items)))
-           (walk-datum-all (cddr items))))
-        (t (walk-datum node))))
-
-(defun walk-struct-option (node lambda-keys slot-keys)
-  "Walk NODE, an option of a structure, as (:key argument...), data but
-for the lambda list that follows the name in an option of LAMBDA-KEYS
-and the slots that follow it in an option of SLOT-KEYS."
-  (cond ((list-node-p node)
-         (walk-skipped-children node)
-         (let ((items (code-children node)))
-           (cond ((and items (code-key-p (first items) lambda-keys)
-                       (list-node-p (third items)))
-                  (walk-datum-all (subseq items 0 2))
-                  (lambda-list-names (third items))
-                  (walk-datum-all (cdddr items)))
-                 ((and items (code-key-p (first items) slot-keys))
-                  (walk-datum (first items))
-                  (when (second items)
-                    (walk-type-names (second items)))
-                  (mapc #'walk-struct-slot (cddr items)))
-                 (t (walk-datum-all items)))))
-        (t (walk-datum node))))
+(defmethod walk-shape ((dialect dialect) (shape (eql :data)) parts form)
+  "Walk PARTS as data."
+  (declare (ignore form))
+  (walk-datum-all parts))
 
 (defun walk-definition (head parts form)
   "Walk a definition form: HEAD, the node of defun or the like, PARTS,
@@ -699,27 +641,10 @@ the nodes after it, and FORM, what the table says of it."
                         (emit-node name name-type))
                        ((and inside (symbol-node-p (first inside)))
                         (emit-symbol (first inside) name-type)
-                        (if (eq shape :struct)
-                            (dolist (option (rest inside))
-                              (walk-struct-option
-                               option (form-lambda-keys form)
-                               (form-slot-keys form)))
-                            (walk-datum-all (rest inside))))))))
-        (ecase shape
-          ((:lambda-list :method)
-           (let ((list (find :list rest :key #'node-kind)))
-             (if list
-                 (let ((before (subseq rest 0 (position list rest)))
-                       (after (rest (member list rest))))
-                   (walk-datum-all before)
-                   (walk-body after (lambda-list-names
-                                     list (eq shape :method))))
-                 (walk-all rest))))
-          (:code (walk-all rest))
-          (:class (walk-class rest (form-code-keys form)))
-          (:struct (mapc #'walk-struct-slot rest))
-          (:data (walk-datum-all rest)))))))
-
+                        (dolist (option (rest inside))
+                          (walk-name-option *dialect* shape option
+                                            form)))))))
+        (walk-shape *dialect* shape rest form)))))
 
 ;;; Calls
 
@@ -727,7 +652,7 @@ the nodes after it, and FORM, what the table says of it."
   "Record HEAD, the symbol that begins a call: a local function when one
 is in scope, else a function call, unless its spelling says otherwise."
   (let* ((lower (bare-name head))
-         (type (or (static-type lower)
+         (type (or (spelling-type *dialect* lower)
                    (and (member lower *local-functions* :test #'string=)
                         "localFunction")
                    "functionCall")))
@@ -744,15 +669,14 @@ definition form, or a macro use, as the table of forms says."
            (walk-all items))
           (t
            (let* ((text (text-of head))
-                  (form (and (not (uninterned-p text))
-                             (not (member (bare-name head) *local-functions*
+                  (form (and (not (member (bare-name head) *local-functions*
                                           :test #'string=))
-                             (find-form text))))
+                             (head-form *dialect* text))))
              (case (and form (form-role form))
                (:definer (walk-definition head parts form))
                (:binder
                 (emit-symbol head "special")
-                (walk-binder (form-shape form) parts))
+                (walk-binder *dialect* (form-shape form) parts))
                (:data
                 (emit-symbol head "special")
                 (walk-datum-all parts))
@@ -780,16 +704,20 @@ Characters above #xFFFF take two units."
           (setf (aref table (length text)) units))
         (lambda (offset) (aref table offset)))))
 
-(defun tokenize (text &key (features *features*))
+(defun tokenize (text &key (dialect (default-dialect))
+                        (features *features*))
   "Return the color tokens of TEXT, as a list of TOKENs in order, with
-offsets counted in UTF-16 code units.  FEATURES decide #+ and #-."
-  (let ((*text* text)
+offsets counted in UTF-16 code units.  DIALECT says how TEXT is written,
+by default the one registered as the default.  FEATURES decide #+ and #-
+for a dialect that has them."
+  (let ((*dialect* dialect)
+        (*text* text)
         (*tokens* '())
         (*quoted* nil)
         (*locals* '())
         (*local-functions* '())
         (units (utf16-offsets text)))
-    (walk-all (scan text :features features))
+    (walk-all (scan-text dialect text :features features))
     (let ((end 0)
           (result '()))
       (dolist (token (stable-sort (reverse *tokens*) #'<

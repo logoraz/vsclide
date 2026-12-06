@@ -3,7 +3,8 @@
   (:import-from :clide/tests/suite
                 #:reader-suite)
   (:import-from :clide/reader/reader
-                #:scan
+                #:scan)
+  (:import-from :clide/sexp/node
                 #:node-kind
                 #:node-start
                 #:node-end

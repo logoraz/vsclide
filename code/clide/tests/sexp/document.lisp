@@ -1,17 +1,17 @@
-(defpackage :clide/tests/reader/document
+(defpackage :clide/tests/sexp/document
   (:use :cl :5am)
   (:import-from :clide/tests/suite
-                #:reader-suite)
-  (:import-from :clide/reader/document
+                #:sexp-suite)
+  (:import-from :clide/sexp/document
                 #:document-symbols)
   (:documentation "Document symbols."))
 
-(in-package :clide/tests/reader/document)
+(in-package :clide/tests/sexp/document)
 
 
 ;;; Code:
 
-(in-suite reader-suite)
+(in-suite sexp-suite)
 
 ;;; Document symbols
 

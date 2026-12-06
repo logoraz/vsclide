@@ -1,25 +1,29 @@
-(defpackage :clide/reader/paredit
+(defpackage :clide/sexp/paredit
   (:use :cl)
-  (:import-from :clide/reader/reader
-                #:scan
+  (:import-from :clide/sexp/node
                 #:node-kind
                 #:node-start
                 #:node-end
-                #:node-children
-                #:node-detail)
+                #:node-children)
+  (:import-from :clide/sexp/dialect
+                #:*dialect*
+                #:default-dialect
+                #:scan-text)
   ;; Editing
   (:export #:paredit-edit
            #:paredit-operations
            #:apply-edits)
+  ;; The hook of a dialect
+  (:export #:skipped-kind)
   (:documentation "Structural editing of Lisp text, as paredit does it.
 
 PAREDIT-EDIT answers an operation such as slurping or splicing with
 the edits to make and where the cursor goes, from the text and the
-cursor alone.  The text is read with the reader of reader.lisp, so
+cursor alone.  The text is read by the scanner of its dialect, so
 strings, comments, characters and #+ branches are what they are; nothing
 is evaluated and no image is asked."))
 
-(in-package :clide/reader/paredit)
+(in-package :clide/sexp/paredit)
 
 
 ;;; Code:
@@ -116,15 +120,14 @@ the last of its CHILDREN, whose positions are shifted by OFFSET."
        (or (null children)
            (< (part-end (car (last children))) (+ offset end)))))
 
-(defun feature-test-p (detail)
-  "True when DETAIL says the reader skipped a #+ or #- form."
-  (and (consp detail)
-       (member (car detail) '(:sharpsign-plus :sharpsign-minus))))
-
-(defun comment-p (detail)
-  "True when DETAIL says the reader skipped a comment."
-  (or (eq detail :block-comment)
-      (and (consp detail) (eq (car detail) :line-comment))))
+(defgeneric skipped-kind (dialect node)
+  (:documentation "Say what the :skipped NODE of the text is: :comment,
+:feature for a #+ or #- form, :reread for a form that a failed one
+guards, which is to be read again as it is, or :junk, input the reader
+skipped for no good reason, like a stray parenthesis.")
+  (:method (dialect node)
+    (declare (ignore dialect node))
+    :junk))
 
 (defun kind-of (node text)
   "Return the kind of part for the reader NODE of TEXT."
@@ -145,18 +148,21 @@ the last of its CHILDREN, whose positions are shifted by OFFSET."
 (defun convert (node text offset comments)
   "Return the PARTs for the reader NODE of TEXT, shifted by OFFSET into
 the whole text.  The characters of comments are set in COMMENTS."
-  (let ((start (node-start node))
-        (end (node-end node))
-        (detail (node-detail node)))
+  (let* ((start (node-start node))
+         (end (node-end node))
+         (skipped (and (eq (node-kind node) :skipped)
+                       (skipped-kind *dialect* node))))
     (cond
-      ((and (eq (node-kind node) :skipped) (eq detail '*read-suppress*))
+      ((eq skipped :reread)
        ;; The form a failed #+ or #- guards: read it again, as it is.
        (let ((piece (subseq text start end)))
-         (convert-all (scan piece) piece (+ offset start) comments)))
-      ((eq (node-kind node) :skipped)
-       (let ((kind (cond ((feature-test-p detail) :dispatch)
-                         ((comment-p detail) :comment)
-                         (t :junk))))
+         (convert-all (scan-text *dialect* piece) piece (+ offset start)
+                      comments)))
+      (skipped
+       (let ((kind (case skipped
+                     (:feature :dispatch)
+                     (:comment :comment)
+                     (t :junk))))
          (when (eq kind :comment)
            (mark comments (+ offset start) (+ offset end)))
          (list (make-part kind (+ offset start) (+ offset end)
@@ -185,7 +191,7 @@ the whole text.  The characters of comments are set in COMMENTS."
 
 (defun read-structure (text)
   "Read TEXT into a CTX."
-  (multiple-value-bind (nodes problems) (scan text)
+  (multiple-value-bind (nodes problems) (scan-text *dialect* text)
     (let* ((comments (make-array (length text) :element-type 'bit
                                                :initial-element 0))
            (covered (make-array (length text) :element-type 'bit
@@ -465,13 +471,16 @@ code units."
           :always (and (<= at start end (length text))
                        (setf at end)))))
 
-(defun paredit-edit (text operation start end)
+(defun paredit-edit (text operation start end
+                     &key (dialect (default-dialect)))
   "Do OPERATION, a name from PAREDIT-OPERATIONS, at the selection START
-to END of TEXT, offsets in UTF-16 code units.  Return the edits to make
-and the selection after them, as a list of the start and the end; or NIL,
-NIL and the reason when the operation cannot be done.  The edits are
-lists of a start, an end and the text to put there, in order."
-  (let ((function (gethash operation *operations*)))
+to END of TEXT, offsets in UTF-16 code units, TEXT being written in
+DIALECT.  Return the edits to make and the selection after them, as a
+list of the start and the end; or NIL, NIL and the reason when the
+operation cannot be done.  The edits are lists of a start, an end and
+the text to put there, in order."
+  (let ((function (gethash operation *operations*))
+        (*dialect* dialect))
     (unless function
       (return-from paredit-edit
         (values nil nil (format nil "No operation ~a." operation))))

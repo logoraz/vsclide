@@ -2,7 +2,7 @@
   (:use :cl :5am)
   (:import-from :flexi-streams
                 #:make-in-memory-input-stream)
-  (:import-from :clide/reader/tokens
+  (:import-from :clide/sexp/tokens
                 #:tokenize
                 #:token-start
                 #:token-end

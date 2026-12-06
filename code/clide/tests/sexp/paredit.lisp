@@ -1,19 +1,19 @@
-(defpackage :clide/tests/reader/paredit
+(defpackage :clide/tests/sexp/paredit
   (:use :cl :5am)
   (:import-from :clide/tests/suite
-                #:reader-suite)
-  (:import-from :clide/reader/paredit
+                #:sexp-suite)
+  (:import-from :clide/sexp/paredit
                 #:paredit-edit
                 #:paredit-operations
                 #:apply-edits)
   (:documentation "Structural editing."))
 
-(in-package :clide/tests/reader/paredit)
+(in-package :clide/tests/sexp/paredit)
 
 
 ;;; Code:
 
-(in-suite reader-suite)
+(in-suite sexp-suite)
 
 ;;; Helpers
 

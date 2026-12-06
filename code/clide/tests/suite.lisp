@@ -2,6 +2,7 @@
   (:use :cl :5am)
   (:export #:suite
            #:base-suite
+           #:sexp-suite
            #:reader-suite
            #:extension-suite
            #:interface-suite)
@@ -18,6 +19,10 @@ clide."))
 
 (def-suite base-suite
   :description "Tests for the core of clide."
+  :in suite)
+
+(def-suite sexp-suite
+  :description "Tests for the sexp arm."
   :in suite)
 
 (def-suite reader-suite

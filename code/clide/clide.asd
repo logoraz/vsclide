@@ -35,19 +35,30 @@
                  (:file "language"     :depends-on ("hub"
                                                     "location"))
                  (:file "indentation"  :depends-on ("hub"))))
-   (:module "reader"
-    :pathname "reader"
+   (:module "sexp"
+    :pathname "sexp"
     :depends-on ("base")
-    :components ((:file "reader")
-                 (:file "lexicon")
-                 (:file "forms"    :depends-on ("lexicon"))
-                 (:file "tokens"   :depends-on ("reader"
-                                                "lexicon"
+    :components ((:file "node")
+                 (:file "dialect")
+                 (:file "forms")
+                 (:file "tokens"   :depends-on ("node"
+                                                "dialect"
                                                 "forms"))
-                 (:file "paredit"  :depends-on ("reader"))
-                 (:file "document" :depends-on ("reader"
+                 (:file "paredit"  :depends-on ("node"
+                                                "dialect"))
+                 (:file "document" :depends-on ("node"
+                                                "dialect"
                                                 "tokens"
                                                 "paredit"))))
+   (:module "reader"
+    :pathname "reader"
+    :depends-on ("base" "sexp")
+    :components ((:file "reader")
+                 (:file "lexicon")
+                 (:file "forms"       :depends-on ("lexicon"))
+                 (:file "common-lisp" :depends-on ("reader"
+                                                   "lexicon"
+                                                   "forms"))))
    (:module "extension"
     :pathname "extension"
     :depends-on ("base" "reader")
@@ -66,7 +77,7 @@
                                                        "user"))))
    (:module "interface"
     :pathname "./"
-    :depends-on ("base" "reader" "extension")
+    :depends-on ("base" "sexp" "reader" "extension")
     :components ((:file "parent")
                  (:file "startup")
                  (:file "ide")
@@ -111,13 +122,17 @@ on a loopback socket.")
                    (:file "language")
                    (:file "compiler")
                    (:file "stickers")))
+     (:module "sexp"
+      :depends-on ("suite" "harness")
+      :components ((:file "dialect")
+                   (:file "forms")
+                   (:file "tokens")
+                   (:file "paredit")
+                   (:file "document")))
      (:module "reader"
       :depends-on ("suite" "harness")
       :components ((:file "reader")
-                   (:file "tokens")
-                   (:file "forms")
-                   (:file "paredit")
-                   (:file "document")))
+                   (:file "forms")))
      (:module "extension"
       :depends-on ("suite" "harness")
       :components ((:file "user")
