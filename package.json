@@ -1313,6 +1313,10 @@
         "description": "The name of a package being defined."
       },
       {
+        "id": "packageNameKeyword",
+        "description": "The name of a package being defined, written as a keyword."
+      },
+      {
         "id": "lambdaKeyword",
         "description": "A lambda list keyword."
       },
@@ -1426,6 +1430,9 @@
           ],
           "packageName": [
             "entity.name.namespace.defined.commonlisp"
+          ],
+          "packageNameKeyword": [
+            "entity.name.namespace.defined.keyword.commonlisp"
           ],
           "lambdaKeyword": [
             "storage.modifier.lambda-list.commonlisp"

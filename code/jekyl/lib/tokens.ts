@@ -35,6 +35,7 @@ export const TOKEN_SCOPES: Record<string, string> = {
   variableName: "entity.name.variable.commonlisp",
   typeName: "entity.name.type.commonlisp",
   packageName: "entity.name.namespace.defined.commonlisp",
+  packageNameKeyword: "entity.name.namespace.defined.keyword.commonlisp",
   lambdaKeyword: "storage.modifier.lambda-list.commonlisp",
   keywordSymbol: "constant.other.keyword.commonlisp",
   namespace: "entity.name.namespace.commonlisp",

@@ -679,13 +679,16 @@ the nodes after it, and FORM, what the table says of it."
                         (:function "definer")
                         (:variable "definerVariable")
                         ((:type :package) "definerType")))
-    (let ((name (first parts))
-          (name-type (ecase kind
-                       (:function "functionName")
-                       (:variable "variableName")
-                       (:type "typeName")
-                       (:package "packageName")))
-          (rest (rest parts)))
+    (let* ((name (first parts))
+           (name-type (ecase kind
+                        (:function "functionName")
+                        (:variable "variableName")
+                        (:type "typeName")
+                        (:package (if (and name
+                                           (eq :keyword (node-kind name)))
+                                      "packageNameKeyword"
+                                      "packageName"))))
+           (rest (rest parts)))
       (when name
         (cond ((symbol-node-p name)
                (emit-symbol name name-type))

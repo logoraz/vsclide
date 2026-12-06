@@ -29,6 +29,18 @@
                ("specialVariable" . "*counter*"))
              (typed "(defvar *counter* *counter*)"))))
 
+(test tokens-package-name
+  "A package named by a keyword is told from one named otherwise."
+  (is (equal '(("definerType" . "defpackage")
+               ("packageNameKeyword" . ":locutus"))
+             (typed "(defpackage :locutus)")))
+  (is (equal '(("definerType" . "defpackage")
+               ("packageName" . "#:locutus"))
+             (typed "(defpackage #:locutus)")))
+  (is (equal '(("definerType" . "defpackage")
+               ("packageName" . "locutus"))
+             (typed "(defpackage locutus)"))))
+
 (test tokens-scope
   "A parameter or local is told wherever it is used, and not outside."
   (is (equal '(("special" . "let") ("localVariable" . "n")

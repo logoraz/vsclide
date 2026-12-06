@@ -22,6 +22,7 @@ These are the colors VSCLIDE sets, for a dark theme.
 | ---------- | --------- | ----------------------------------------- |
 | Purple     | `#e0a8e8` | Definers, special operators, macros       |
 | Gray-blue  | `#80a8c8` | The name being defined                    |
+| Gold       | `#f8d078` | A package named by a keyword              |
 | Teal       | `#4ec9b0` | A reference to a type                     |
 | Light blue | `#b8d0f8` | Keywords, features, package prefixes      |
 | Pale blue  | `#b0c8f0` | Uninterned symbols                        |
@@ -41,43 +42,44 @@ marked "Not set" have no color of VSCLIDE's, so your theme colors them;
 you can give one a color by its name in
 `editor.semanticTokenColorCustomizations`, as `functionCall`.
 
-| Token type         | Marks                                    | Color      |
-| ------------------ | ---------------------------------------- | ---------- |
-| `comment`          | A `;` comment                            | Gray       |
-| `blockComment`     | A block comment                          | Gray       |
-| `string`           | A string                                 | Olive      |
-| `escape`           | An escape in a string                    | Orange     |
-| `character`        | A character literal                      | Orange     |
-| `number`           | A number                                 | Orange     |
-| `quote`            | A quote, backquote or comma              | Light gray |
-| `functionQuote`    | The `#'` before a function name          | Light gray |
-| `readerMacro`      | A reader macro prefix                    | Light gray |
-| `featureTest`      | `#+` or `#-`                             | Purple     |
-| `featureOperator`  | `and`, `or` or `not` in a feature test   | Purple     |
-| `featureName`      | A feature name                           | Light blue |
-| `suppressed`       | A form `#+` or `#-` removes              | Gray       |
-| `special`          | A special operator or standard macro     | Purple     |
-| `macro`            | A macro the Lisp has loaded              | Purple     |
-| `definer`          | The head of a function definition        | Purple     |
-| `definerVariable`  | The head of a variable definition        | Purple     |
-| `definerType`      | The head of a type or package definition | Purple     |
-| `functionName`     | The name of a function being defined     | Gray-blue  |
-| `variableName`     | The name of a variable being defined     | Gray-blue  |
-| `typeName`         | The name of a type being defined         | Gray-blue  |
-| `packageName`      | The name of a package being defined      | Gray-blue  |
-| `lambdaKeyword`    | A lambda list keyword                    | Orange     |
-| `keywordSymbol`    | A keyword                                | Light blue |
-| `namespace`        | A package prefix                         | Light blue |
-| `constantLanguage` | `t` or `nil`                             | Not set    |
-| `constantOther`    | A `+constant+`                           | Not set    |
-| `specialVariable`  | A `*special*` variable                   | Not set    |
-| `uninterned`       | An uninterned symbol                     | Pale blue  |
-| `barSymbol`        | A symbol written between bars            | Not set    |
-| `parameter`        | A parameter in a lambda list             | Not set    |
-| `localVariable`    | A variable bound by `let` and the like   | Not set    |
-| `localFunction`    | A function bound by `flet` or `labels`   | Not set    |
-| `functionCall`     | The head of a call                       | Not set    |
-| `typeReference`    | A reference to a type                    | Teal       |
+| Token type           | Marks                                    | Color      |
+| -------------------- | ---------------------------------------- | ---------- |
+| `comment`            | A `;` comment                            | Gray       |
+| `blockComment`       | A block comment                          | Gray       |
+| `string`             | A string                                 | Olive      |
+| `escape`             | An escape in a string                    | Orange     |
+| `character`          | A character literal                      | Orange     |
+| `number`             | A number                                 | Orange     |
+| `quote`              | A quote, backquote or comma              | Light gray |
+| `functionQuote`      | The `#'` before a function name          | Light gray |
+| `readerMacro`        | A reader macro prefix                    | Light gray |
+| `featureTest`        | `#+` or `#-`                             | Purple     |
+| `featureOperator`    | `and`, `or` or `not` in a feature test   | Purple     |
+| `featureName`        | A feature name                           | Light blue |
+| `suppressed`         | A form `#+` or `#-` removes              | Gray       |
+| `special`            | A special operator or standard macro     | Purple     |
+| `macro`              | A macro the Lisp has loaded              | Purple     |
+| `definer`            | The head of a function definition        | Purple     |
+| `definerVariable`    | The head of a variable definition        | Purple     |
+| `definerType`        | The head of a type or package definition | Purple     |
+| `functionName`       | The name of a function being defined     | Gray-blue  |
+| `variableName`       | The name of a variable being defined     | Gray-blue  |
+| `typeName`           | The name of a type being defined         | Gray-blue  |
+| `packageName`        | The name of a package being defined      | Gray-blue  |
+| `packageNameKeyword` | The same, written as a keyword           | Gold       |
+| `lambdaKeyword`      | A lambda list keyword                    | Orange     |
+| `keywordSymbol`      | A keyword                                | Light blue |
+| `namespace`          | A package prefix                         | Light blue |
+| `constantLanguage`   | `t` or `nil`                             | Not set    |
+| `constantOther`      | A `+constant+`                           | Not set    |
+| `specialVariable`    | A `*special*` variable                   | Not set    |
+| `uninterned`         | An uninterned symbol                     | Pale blue  |
+| `barSymbol`          | A symbol written between bars            | Not set    |
+| `parameter`          | A parameter in a lambda list             | Not set    |
+| `localVariable`      | A variable bound by `let` and the like   | Not set    |
+| `localFunction`      | A function bound by `flet` or `labels`   | Not set    |
+| `functionCall`       | The head of a call                       | Not set    |
+| `typeReference`      | A reference to a type                    | Teal       |
 
 ## Types
 

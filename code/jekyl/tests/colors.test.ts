@@ -91,6 +91,20 @@ test("the defpackage keyword name is gold", async () => {
   await expectColor("(defpackage :clide)", ":clide", "#f8d078");
 });
 
+test("the reader's token for a keyword package name is gold", () => {
+  const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  const scopes = manifest.contributes.semanticTokenScopes[0].scopes;
+  const rules = manifest.contributes.configurationDefaults[
+    "editor.tokenColorCustomizations"
+  ].textMateRules as { scope: string; settings: { foreground: string } }[];
+  const [scope] = scopes.packageNameKeyword;
+  assert.equal(
+    rules.find((rule) => rule.scope === scope)?.settings.foreground,
+    "#f8d078",
+  );
+  assert.notEqual(scopes.packageNameKeyword[0], scopes.packageName[0]);
+});
+
 test("keywords and uninterned symbols differ", async () => {
   await expectColor("(:use :cl)", ":use", "#b8d0f8");
   await expectColor("(:import-from #:gtk)", "#:gtk", "#b0c8f0");
