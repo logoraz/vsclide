@@ -4,6 +4,7 @@
            #:base-suite
            #:sexp-suite
            #:reader-suite
+           #:scheme-suite
            #:extension-suite
            #:interface-suite)
   (:documentation "Root suite for all unit tests, and one for each part of
@@ -27,6 +28,10 @@ clide."))
 
 (def-suite reader-suite
   :description "Tests for the reader arm."
+  :in suite)
+
+(def-suite scheme-suite
+  :description "Tests for the Scheme arm."
   :in suite)
 
 (def-suite extension-suite

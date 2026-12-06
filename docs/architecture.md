@@ -23,11 +23,16 @@ code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
   base/       the core: jsonrpc, slynk-wire, server, slynk-client, hub,
               and one file each for debugger, inspector, stickers,
               language, ...
-  reader/     the eclector arm: reader, lexicon, forms, tokens, paredit,
-              document
+  sexp/       what every dialect shares: node, dialect, forms, tokens,
+              paredit, document
+  reader/     Common Lisp, a dialect: reader (eclector), lexicon, forms,
+              common-lisp
+  scheme/     Scheme (Guile and Guix too), a dialect: reader, lexicon,
+              forms, scheme
   extension/  the user's Lisp: user, config, commands, hooks,
               indentation, vscode
-  tests/      harness/, then base/, reader/ and extension/ to match
+  tests/      harness/, then base/, sexp/, reader/, scheme/ and
+              extension/ to match
 code/jekyl/   extension.ts (main), ide.ts (the controller)
   base/       the core: session, process, jsonrpc, debugger, inspector,
               stickers, language, ...
@@ -40,8 +45,9 @@ code/jekyl/   extension.ts (main), ide.ts (the controller)
 data/syntax/  TextMate grammar, language configuration
 ```
 
-- clide: `base/` knows nothing of the arms; `reader/` and `extension/`
-  sit on it, and the files at the top wire everything together
+- clide: `base/` knows nothing of the arms; `sexp/`, `reader/`,
+  `scheme/` and `extension/` sit on it, the dialects on `sexp/`, and
+  the files at the top wire everything together
 - jekyl: the same arms; `base/` knows nothing of them, and `ide.ts`
   and `interface/` sit on all three
 - No `src` directory; directories are named by role
@@ -79,11 +85,14 @@ data/syntax/  TextMate grammar, language configuration
 
 ### `document/*` (needs no image)
 
-- `symbols {text, features?}`: distinct symbols, kind and count
-- `tokens {text, features?}`: typed tokens, UTF-16 offsets
-- `paredit {text, operation, start, end?}`: the edits of a structural
-  operation and the selection after them, UTF-16, or `{ok: false,
-  reason}`
+- `symbols {text, languageId?, features?}`: distinct symbols, kind and
+  count
+- `tokens {text, languageId?, features?}`: typed tokens, UTF-16 offsets
+- `paredit {text, languageId?, operation, start, end?}`: the edits of a
+  structural operation and the selection after them, UTF-16, or
+  `{ok: false, reason}`
+- `languageId` names the dialect, `commonlisp` when it is left out;
+  `scheme` is the other one so far
 
 ### `config/*` (needs no image)
 
@@ -132,8 +141,8 @@ Three sources of knowledge about the code, in order of precedence:
 
 - **slynk**: the running image knows what symbols are
 - **eclector**: `reader/reader.lisp` reads the text, tolerant of broken
-  input; `reader/tokens.lisp` walks it for scope and roles;
-  `reader/paredit.lisp` works out structural edits
+  input; `sexp/tokens.lisp` walks it for scope and roles;
+  `sexp/paredit.lisp` works out structural edits
 - **static**: the TextMate grammar and TypeScript scanners; works
   before anything runs
 
@@ -145,6 +154,8 @@ Rules:
 - Knowledge of forms is data: `reader/forms.lisp` maps a form's name to
   its role and shape; the walker knows no names, so supporting a
   library is one `define-forms` line
+- A dialect is a class in `sexp/dialect.lisp`; what it spells its own
+  way is a method on it, and a request names it by `languageId`
 
 ## jekyl
 

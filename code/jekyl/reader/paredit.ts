@@ -1,6 +1,6 @@
 /*
  * Structural editing, the part that needs no Lisp. clide's reader does
- * the real work (reader/paredit.lisp, the document/paredit request);
+ * the real work (sexp/paredit.lisp, the document/paredit request);
  * this is what the editor can still do when clide is not running: move
  * over forms, slurp, barf, splice, raise, wrap, kill and keep brackets
  * safe to delete. It knows where forms start and end and nothing about

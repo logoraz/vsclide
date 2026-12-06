@@ -31,7 +31,9 @@
            #:skipped-type
            #:head-form
            #:walk-dispatch
+           #:quote-mode
            #:walk-binder
+           #:walk-definition
            #:walk-shape
            #:walk-name-option
            #:walk-specializer)
@@ -60,6 +62,7 @@
            #:walk-body
            #:walk-skipped-children
            #:lambda-list-names
+           #:binding-names
            #:plain-names)
   (:documentation "Color tokens for Lisp source text, from the reader.
 
@@ -191,6 +194,21 @@ of DIALECT.")
       (let ((*quoted* t))
         (walk-all children)))))
 
+(defgeneric quote-mode (dialect node)
+  (:documentation "Say how to walk what the quote NODE, a prefix and the
+form it quotes, holds: :data as the form after ' does, :code as the one
+after a comma does, or :function as the one after #' does.")
+  (:method ((dialect dialect) node)
+    (case (char *text* (node-start node))
+      (#\# :function)
+      (#\, :code)
+      (t :data))))
+
+(defgeneric walk-definition (dialect head parts form)
+  (:documentation "Walk a definition form: HEAD, the node of defun or
+the like, PARTS, the nodes after it, and FORM, what the table says of it.
+The default is the way the names of Common Lisp are written."))
+
 (defgeneric walk-binder (dialect shape parts)
   (:documentation "Walk PARTS, the nodes after the head of a binding
 form of SHAPE, which the forms table names.  See binding forms."))
@@ -309,25 +327,26 @@ say it is."
     (walk node)))
 
 (defun walk-quote (node)
-  "Walk NODE, a quoted form: 'x `x ,x ,@x or #'x."
+  "Walk NODE, a quoted form: 'x `x ,x ,@x or #'x, or the like in the
+dialect."
   (walk-skipped-children node)
   (let* ((start (node-start node))
-         (first (char *text* start))
          (child (first (code-children node)))
          (prefix-end (if child (node-start child) (node-end node))))
-    (cond ((char= first #\#)
-           (emit start prefix-end "functionQuote")
-           (when child
-             (if (symbol-node-p child)
-                 (unless (eq :keyword (node-kind child))
-                   (emit-symbol child "functionCall"))
-                 (walk-code child))))
-          ((char= first #\,)
-           (emit start prefix-end "quote")
-           (when child (walk-code child)))
-          (t
-           (emit start prefix-end "quote")
-           (when child (walk-datum child))))))
+    (ecase (quote-mode *dialect* node)
+      (:function
+       (emit start prefix-end "functionQuote")
+       (when child
+         (if (symbol-node-p child)
+             (unless (eq :keyword (node-kind child))
+               (emit-symbol child "functionCall"))
+             (walk-code child))))
+      (:code
+       (emit start prefix-end "quote")
+       (when child (walk-code child)))
+      (:data
+       (emit start prefix-end "quote")
+       (when child (walk-datum child))))))
 
 (defun walk (node)
   "Walk NODE, recording what its parts are."
@@ -402,6 +421,11 @@ a list of the name and a specializer."
                                        (push (bound part "parameter") names)
                                        (walk-code part))))
                                 (t (walk-all parts)))))
+                       ((and (eq :keyword (node-kind item))
+                             (lambda-list-keyword-p *dialect*
+                                                    (bare-name item)))
+                        (setf specialized nil)
+                        (emit-node item "lambdaKeyword"))
                        (t (walk-code item))))))
       (visit node))
     names))
@@ -612,9 +636,9 @@ required parameter may be a list of the name and a specializer."
   (declare (ignore form))
   (walk-datum-all parts))
 
-(defun walk-definition (head parts form)
-  "Walk a definition form: HEAD, the node of defun or the like, PARTS,
-the nodes after it, and FORM, what the table says of it."
+(defmethod walk-definition ((dialect dialect) head parts form)
+  "Walk a definition form by the table: a name, then what the shape
+says."
   (let ((kind (form-kind form))
         (shape (form-shape form)))
     (emit-symbol head (ecase kind
@@ -673,7 +697,7 @@ definition form, or a macro use, as the table of forms says."
                                           :test #'string=))
                              (head-form *dialect* text))))
              (case (and form (form-role form))
-               (:definer (walk-definition head parts form))
+               (:definer (walk-definition *dialect* head parts form))
                (:binder
                 (emit-symbol head "special")
                 (walk-binder *dialect* (form-shape form) parts))

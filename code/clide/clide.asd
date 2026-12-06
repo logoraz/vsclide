@@ -59,6 +59,15 @@
                  (:file "common-lisp" :depends-on ("reader"
                                                    "lexicon"
                                                    "forms"))))
+   (:module "scheme"
+    :pathname "scheme"
+    :depends-on ("base" "sexp")
+    :components ((:file "reader")
+                 (:file "lexicon")
+                 (:file "forms")
+                 (:file "scheme" :depends-on ("reader"
+                                              "lexicon"
+                                              "forms"))))
    (:module "extension"
     :pathname "extension"
     :depends-on ("base" "reader")
@@ -77,7 +86,7 @@
                                                        "user"))))
    (:module "interface"
     :pathname "./"
-    :depends-on ("base" "sexp" "reader" "extension")
+    :depends-on ("base" "sexp" "reader" "scheme" "extension")
     :components ((:file "parent")
                  (:file "startup")
                  (:file "ide")
@@ -133,6 +142,12 @@ on a loopback socket.")
       :depends-on ("suite" "harness")
       :components ((:file "reader")
                    (:file "forms")))
+     (:module "scheme"
+      :depends-on ("suite" "harness")
+      :components ((:file "reader")
+                   (:file "tokens")
+                   (:file "paredit")
+                   (:file "document")))
      (:module "extension"
       :depends-on ("suite" "harness")
       :components ((:file "user")
