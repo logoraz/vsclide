@@ -19,6 +19,7 @@ import { DefinitionProvider } from "./interface/definition";
 import { ReferenceProvider } from "./interface/references";
 import { Diagnostics } from "./interface/diagnostics";
 import { Highlighting } from "./interface/highlight";
+import { PageBreaks } from "./interface/pagebreaks";
 import { Indentation } from "./interface/indent";
 import { Paredit } from "./interface/paredit";
 import { Keymap } from "./interface/keymap";
@@ -171,6 +172,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ...indentation.register(),
     ...paredit.register(),
     ...highlighting.register(),
+    ...new PageBreaks().register(),
     vscode.languages.registerDocumentSemanticTokensProvider(
       DIALECTS,
       highlighting,

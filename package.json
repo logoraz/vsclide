@@ -489,6 +489,11 @@
           "default": true,
           "description": "Draw forms removed by #+ and #- as comments, judged by the features of the Lisp image."
         },
+        "vsclide.pageBreaks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show each page break (a line that begins with a form feed) of a Common Lisp, Scheme or Emacs Lisp file as a line across the editor and a ␌, as Emacs draws them."
+        },
         "vsclide.highlighting.reader": {
           "type": "boolean",
           "default": true,
@@ -1222,13 +1227,25 @@
         ]
       },
       "[commonlisp]": {
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.renderControlCharacters": false,
+        "editor.unicodeHighlight.allowedCharacters": {
+          "\f": true
+        }
       },
       "[scheme]": {
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.renderControlCharacters": false,
+        "editor.unicodeHighlight.allowedCharacters": {
+          "\f": true
+        }
       },
       "[emacs-lisp]": {
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.renderControlCharacters": false,
+        "editor.unicodeHighlight.allowedCharacters": {
+          "\f": true
+        }
       }
     },
     "breakpoints": [

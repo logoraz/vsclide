@@ -171,6 +171,7 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   | `repl.*`               | opening on connect, Sylvester's art, package sync    |
   | `completion.*`         | source (`slynk` or `document`), limit, documentation |
   | `highlighting.*`       | the reader's colors, loaded macros, `#+`/`#-` forms  |
+  | `pageBreaks`           | page breaks (form feeds): a line and ␌              |
   | `definitions.enabled`  | go to definition                                     |
   | `references.*`         | find all references, and which kinds it searches     |
   | `diagnostics.*`        | compiler notes in the editor                         |
