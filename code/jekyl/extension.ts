@@ -20,6 +20,7 @@ import { ReferenceProvider } from "./interface/references";
 import { Diagnostics } from "./interface/diagnostics";
 import { Highlighting } from "./interface/highlight";
 import { Indentation } from "./interface/indent";
+import { Paredit } from "./interface/paredit";
 import { Keymap } from "./interface/keymap";
 import { ReplView, VIEW_ID } from "./interface/repl";
 import { Results } from "./interface/results";
@@ -138,6 +139,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const editorEvents = new EditorEvents(ide);
   const stickers = new Stickers(ide, panel);
   const indentation = new Indentation(ide);
+  const paredit = new Paredit(session);
   const highlighting = new Highlighting(ide, indentation.rules, session);
   const repl = new ReplView(
     context.extensionUri,
@@ -160,6 +162,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ...editorCalls.register(),
     ...editorEvents.register(),
     ...indentation.register(),
+    ...paredit.register(),
     ...highlighting.register(),
     vscode.languages.registerDocumentSemanticTokensProvider(
       LISP,

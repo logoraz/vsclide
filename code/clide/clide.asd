@@ -44,8 +44,10 @@
                  (:file "tokens"   :depends-on ("reader"
                                                 "lexicon"
                                                 "forms"))
+                 (:file "paredit"  :depends-on ("reader"))
                  (:file "document" :depends-on ("reader"
-                                                "tokens"))))
+                                                "tokens"
+                                                "paredit"))))
    (:module "extension"
     :pathname "extension"
     :depends-on ("base" "reader")
@@ -114,6 +116,7 @@ on a loopback socket.")
       :components ((:file "reader")
                    (:file "tokens")
                    (:file "forms")
+                   (:file "paredit")
                    (:file "document")))
      (:module "extension"
       :depends-on ("suite" "harness")
@@ -130,9 +133,7 @@ on a loopback socket.")
      (:file "repl"      :depends-on ("suite" "harness"))
      (:file "ide-hooks" :depends-on ("suite" "harness")))))
   :perform (test-op (o c)
-                    (unwind-protect
-                         (symbol-call :fiveam :run!
-                                      (find-symbol "SUITE"
-                                                   :clide/tests/suite))
-                      (symbol-call :clide/tests/harness/slynk
-                                   :shutdown-slynk))))
+             (unwind-protect
+                  (symbol-call :fiveam :run!
+                               (find-symbol "SUITE" :clide/tests/suite))
+               (symbol-call :clide/tests/harness/slynk :shutdown-slynk))))

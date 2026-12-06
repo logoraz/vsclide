@@ -23,7 +23,8 @@ code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
   base/       the core: jsonrpc, slynk-wire, server, slynk-client, hub,
               and one file each for debugger, inspector, stickers,
               language, ...
-  reader/     the eclector arm: reader, lexicon, forms, tokens, document
+  reader/     the eclector arm: reader, lexicon, forms, tokens, paredit,
+              document
   extension/  the user's Lisp: user, config, commands, hooks,
               indentation, vscode
   tests/      harness/, then base/, reader/ and extension/ to match
@@ -75,6 +76,9 @@ data/syntax/  TextMate grammar, language configuration
 
 - `symbols {text, features?}`: distinct symbols, kind and count
 - `tokens {text, features?}`: typed tokens, UTF-16 offsets
+- `paredit {text, operation, start, end?}`: the edits of a structural
+  operation and the selection after them, UTF-16, or `{ok: false,
+  reason}`
 
 ### `config/*` (needs no image)
 
@@ -123,7 +127,8 @@ Three sources of knowledge about the code, in order of precedence:
 
 - **slynk**: the running image knows what symbols are
 - **eclector**: `reader/reader.lisp` reads the text, tolerant of broken
-  input; `reader/tokens.lisp` walks it for scope and roles
+  input; `reader/tokens.lisp` walks it for scope and roles;
+  `reader/paredit.lisp` works out structural edits
 - **static**: the TextMate grammar and TypeScript scanners; works
   before anything runs
 

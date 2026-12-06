@@ -59,6 +59,68 @@ opens it otherwise.
 `Ctrl+Alt+I` is also bound by Awesome Emacs Keymap to the same command,
 so there is no conflict.
 
+## Paredit
+
+Structural editing in Common Lisp files. clide's reader works out each
+edit, so it is exact about strings, comments, `#|...|#`, `#+` and `#-`.
+Without clide the editor does the basics itself (moves, slurp, barf,
+splice, raise, wrap, kill and delete); join, split, transpose,
+kill-line and the two splice-killing commands wait for it. An edit that
+would leave the text unbalanced is refused, and the status bar says why.
+With a selection or several cursors, Backspace and Delete are the
+editor's own.
+
+| Command                  | VS Code               | Emacs        |
+| ------------------------ | --------------------- | ------------ |
+| Forward sexp             | `Ctrl+Alt+P F`        | `C-M-f`      |
+| Backward sexp            | `Ctrl+Alt+P B`        | `C-M-b`      |
+| Forward up               | `Ctrl+Alt+P N`        | `C-M-n`      |
+| Backward up              | `Ctrl+Alt+P U`        | `C-M-u`      |
+| Forward down             | `Ctrl+Alt+P D`        | `C-M-d`      |
+| Backward down            | `Ctrl+Alt+P P`        | `C-M-p`      |
+| Expand selection         | `Ctrl+Alt+P E`        | `C-M-SPC`    |
+| Slurp forward            | `Ctrl+Alt+P Right`    | `C-)` or `C-Right` |
+| Barf forward             | `Ctrl+Alt+P Left`     | `C-}` or `C-Left` |
+| Slurp backward           | `Ctrl+Alt+P Shift+Left`  | `C-(` or `C-M-Left` |
+| Barf backward            | `Ctrl+Alt+P Shift+Right` | `C-{` or `C-M-Right` |
+| Splice                   | `Ctrl+Alt+P S`        | `M-s`        |
+| Splice, kill backward    | `Ctrl+Alt+P Up`       | `M-Up`       |
+| Splice, kill forward     | `Ctrl+Alt+P Down`     | `M-Down`     |
+| Raise                    | `Ctrl+Alt+P R`        | `M-r`        |
+| Wrap round               | `Ctrl+Alt+P (`        | `M-(`        |
+| Wrap square              | `Ctrl+Alt+P [`        | `M-[`        |
+| Kill sexp                | `Ctrl+Alt+P K`        | `C-M-k`      |
+| Backward kill sexp       | `Ctrl+Alt+P Backspace`| `C-M-Backspace` |
+| Kill line                | `Ctrl+Alt+P L`        | `C-k`        |
+| Join                     | `Ctrl+Alt+P J`        | `M-J`        |
+| Split                    | `Ctrl+Alt+P X`        | `M-S`        |
+| Transpose                | `Ctrl+Alt+P T`        | `C-M-t`      |
+| Delete backward, forward | `Backspace`, `Delete` | same         |
+
+In the Emacs set, `C-k` kills to the end of the form in Lisp files, as
+paredit does, and `M-Up` and `M-Down` replace Move Line.
+
+Awesome Emacs Keymap binds `Ctrl+Right` and `Ctrl+Left` to word movement
+in every editor, and it wins over an extension's bindings for the same
+key. To use them for slurp and barf in Lisp files, add this to your
+`keybindings.json`, which outranks every extension:
+
+```json
+{
+  "key": "ctrl+right",
+  "command": "vsclide.pareditSlurpForward",
+  "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly"
+},
+{
+  "key": "ctrl+left",
+  "command": "vsclide.pareditBarfForward",
+  "when": "editorTextFocus && editorLangId == commonlisp && !editorReadonly"
+}
+```
+
+`C-)` and `C-}`, and `C-M-Left` and `C-M-Right` for the backward pair,
+need no override.
+
 ## Stickers
 
 | Command                  | VS Code              | Emacs           |

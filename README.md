@@ -43,6 +43,10 @@ to get up and started with minimal setup!
 - **Breakpoints:** the gutter's, on top of stickers
 - **Indentation:** Emacs-style Tab and Enter, from the rules of the macros
   your Lisp has loaded
+- **Paredit:** structural editing, from slurp and barf to splice, raise,
+  wrap, kill, join, split and transpose; clide's reader works out the
+  edits, and the basics work in the editor alone. See
+  [docs/keybindings.md](docs/keybindings.md).
 - **Syntax Highlighting:** its own grammar; your theme stays as it is.
   In addition, the Eclector arm reads your code and provides
   definitions and their names, parameters and where they are used, calls,

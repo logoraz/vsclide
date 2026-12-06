@@ -13,10 +13,18 @@
                 #:token-start
                 #:token-end
                 #:token-type)
+  (:import-from :clide/reader/paredit
+                #:paredit-edit
+                #:paredit-operations)
+  (:import-from :clide/base/jsonrpc
+                #:raise
+                #:+invalid-params+)
   (:import-from :clide/base/server
                 #:register-method)
   (:import-from :clide/base/hub
                 #:required-string
+                #:required-integer
+                #:optional-integer
                 #:param
                 #:json-array)
   (:export #:register-document-methods
@@ -47,6 +55,16 @@ with no image to ask."))
 ;;;       code units as the editor counts them, in order, apart; type is
 ;;;       the name of a semantic token such as "comment", "definer",
 ;;;       "parameter" or "functionCall".  See reader/tokens.lisp.
+;;;   document/paredit {text, operation, start, end?}
+;;;       {ok: true, edits: [{start, end, text}], start, end}
+;;;       or {ok: false, reason}
+;;;       Structural editing.  OPERATION names one of the operations of
+;;;       reader/paredit.lisp, such as "slurp-forward"; START and END,
+;;;       default START, are the selection in UTF-16 code units.  The
+;;;       edits replace the range start to end of TEXT by text, in order
+;;;       and apart; start and end of the reply are the selection to
+;;;       leave after them.  An operation that cannot be done is no
+;;;       error: ok is false and reason says why.
 
 (defparameter *definers*
   '(("defun" . "function")
@@ -216,6 +234,28 @@ PARAMS."
       (loop :for (name kind count) :in symbols
             :collect (make-object "name" name "kind" kind "count" count))))))
 
+(defun paredit-of (params)
+  "Handle document/paredit: do the operation of PARAMS on its text."
+  (let* ((text (required-string params "text"))
+         (operation (required-string params "operation"))
+         (start (required-integer params "start"))
+         (end (or (optional-integer params "end") start)))
+    (unless (member operation (paredit-operations) :test #'string=)
+      (raise +invalid-params+ (format nil "No operation ~a." operation)))
+    (multiple-value-bind (edits selection reason)
+        (paredit-edit text operation start end)
+      (if reason
+          (make-object "ok" nil "reason" reason)
+          (make-object
+           "ok" t
+           "edits" (json-array
+                    (loop :for (from to replacement) :in edits
+                          :collect (make-object "start" from
+                                                "end" to
+                                                "text" replacement)))
+           "start" (first selection)
+           "end" (second selection))))))
+
 
 ;;; Registration
 
@@ -223,4 +263,5 @@ PARAMS."
   "Register the document methods on SERVER."
   (register-method server "document/symbols" #'symbols-of)
   (register-method server "document/tokens" #'tokens-of)
+  (register-method server "document/paredit" #'paredit-of)
   server)

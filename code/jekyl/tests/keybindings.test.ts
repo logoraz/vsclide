@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { activeKeymap } from "../lib/keymap";
+import { OPERATIONS, commandOf } from "../lib/paredit";
 import { MANIFEST } from "./textmate";
 
 interface Binding {
@@ -26,6 +27,8 @@ const SHARED = new Set([
   "vsclide.indent",
   "vsclide.newlineAndIndent",
   "vsclide.toggleRepl",
+  "vsclide.pareditBackwardDelete",
+  "vsclide.pareditForwardDelete",
 ]);
 
 test("every binding belongs to exactly one key map, or is shared", () => {
@@ -104,4 +107,18 @@ test("an explicit keymap setting wins over detection", () => {
 test("an unknown keymap setting falls back to auto", () => {
   assert.equal(activeKeymap("bogus", true), "emacs");
   assert.equal(activeKeymap(undefined, false), "vscode");
+});
+
+test("every paredit operation has a command and a key in each key map", () => {
+  for (const operation of OPERATIONS) {
+    const command = commandOf(operation);
+    assert.ok(commands.has(command), command);
+    const maps = ["vscode", "emacs"].filter((name) =>
+      keymap(name).some((b) => b.command === command),
+    );
+    const shared = bindings.some(
+      (b) => b.command === command && SHARED.has(command),
+    );
+    assert.ok(shared || maps.length === 2, `${command}: ${maps.join(",")}`);
+  }
 });
