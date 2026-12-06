@@ -5,6 +5,7 @@
            #:sexp-suite
            #:reader-suite
            #:scheme-suite
+           #:elisp-suite
            #:extension-suite
            #:interface-suite)
   (:documentation "Root suite for all unit tests, and one for each part of
@@ -32,6 +33,10 @@ clide."))
 
 (def-suite scheme-suite
   :description "Tests for the Scheme arm."
+  :in suite)
+
+(def-suite elisp-suite
+  :description "Tests for the Emacs Lisp arm."
   :in suite)
 
 (def-suite extension-suite

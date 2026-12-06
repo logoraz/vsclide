@@ -150,7 +150,7 @@ skipped for no good reason, like a stray parenthesis.")
     (declare (ignore dialect node))
     :junk))
 
-(defparameter *vector-openers* '("#(" "[" "#u8(" "#vu8(")
+(defparameter *vector-openers* '("#(" "[" "#u8(" "#vu8(" "#s(")
   "What opens a vector that holds forms; any other is an atom.")
 
 (defun vector-opener (text start end)

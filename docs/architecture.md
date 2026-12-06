@@ -29,10 +29,11 @@ code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
               common-lisp
   scheme/     Scheme (Guile and Guix too), a dialect: reader, lexicon,
               forms, scheme
+  elisp/      Emacs Lisp, a dialect: reader, lexicon, forms, elisp
   extension/  the user's Lisp: user, config, commands, hooks,
               indentation, vscode
-  tests/      harness/, then base/, sexp/, reader/, scheme/ and
-              extension/ to match
+  tests/      harness/, then base/, sexp/, reader/, scheme/, elisp/
+              and extension/ to match
 code/jekyl/   extension.ts (main), ide.ts (the controller)
   base/       the core: session, process, jsonrpc, debugger, inspector,
               stickers, language, ...
@@ -46,7 +47,7 @@ data/syntax/  TextMate grammar, language configuration
 ```
 
 - clide: `base/` knows nothing of the arms; `sexp/`, `reader/`,
-  `scheme/` and `extension/` sit on it, the dialects on `sexp/`, and
+  `scheme/`, `elisp/` and `extension/` sit on it, the dialects on `sexp/`, and
   the files at the top wire everything together
 - jekyl: the same arms; `base/` knows nothing of them, and `ide.ts`
   and `interface/` sit on all three
@@ -92,7 +93,7 @@ data/syntax/  TextMate grammar, language configuration
   structural operation and the selection after them, UTF-16, or
   `{ok: false, reason}`
 - `languageId` names the dialect, `commonlisp` when it is left out;
-  `scheme` is the other one so far
+  `scheme` and `emacs-lisp` are the others so far
 
 ### `config/*` (needs no image)
 
