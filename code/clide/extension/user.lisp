@@ -23,6 +23,20 @@
                 #:define-hook)
   (:import-from :clide/extension/indentation
                 #:define-indentation)
+  (:import-from :clide/templates/context
+                #:context
+                #:context-file
+                #:context-root
+                #:context-system
+                #:context-package-name
+                #:context-license
+                #:context-author
+                #:context-year
+                #:file-context)
+  (:import-from :clide/templates/template
+                #:define-template
+                #:expand-template
+                #:unavailable)
   (:import-from :clide/extension/vscode
                 #:vscode-error
                 #:vscode-timeout
@@ -55,6 +69,18 @@
            #:event-output
            #:define-hook
            #:define-indentation
+           #:context
+           #:context-file
+           #:context-root
+           #:context-system
+           #:context-package-name
+           #:context-license
+           #:context-author
+           #:context-year
+           #:file-context
+           #:define-template
+           #:expand-template
+           #:unavailable
            #:vscode-error
            #:vscode-timeout
            #:show-message

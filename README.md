@@ -70,6 +70,8 @@ workspaces only.
   macros with one line
 - **Commands:** Lisp functions in the "VSCLIDE: Run Command" picker
 - **Hooks:** run your code on connect, disconnect, save or evaluation
+- **Templates:** a package, a license header read from your project's
+  license, a `defsystem`; yours too, in the same picker
 - **The editor:** show messages, prompt, and read or edit the text
 
 ```lisp
@@ -81,6 +83,16 @@ workspaces only.
 (define-command locutus-shout ()
   "Upcase the selection."
   (replace-selection (string-upcase (editor-selection))))
+
+;; A template: it gets the file's context and returns the text. The
+;; built-ins are template-keyword-package, template-uninterned-package,
+;; template-spdx-preamble, template-package-with-spdx and
+;; template-defsystem; defining one of those replaces it.
+(define-template locutus-main (context)
+  "A main file."
+  (format nil "(in-package :~a)~%~%(defun main ())~%"
+          (or (context-package-name context)
+              (unavailable "Open a file below an .asd."))))
 
 ;; A hook: say what was saved.
 (define-hook locutus-on-save save-event (event)

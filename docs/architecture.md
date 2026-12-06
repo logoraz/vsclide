@@ -30,10 +30,12 @@ code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
   scheme/     Scheme (Guile and Guix too), a dialect: reader, lexicon,
               forms, scheme
   elisp/      Emacs Lisp, a dialect: reader, lexicon, forms, elisp
+  templates/  text for new files, made from the project: license,
+              context, template, common-lisp
   extension/  the user's Lisp: user, config, commands, hooks,
-              indentation, vscode
-  tests/      harness/, then base/, sexp/, reader/, scheme/, elisp/
-              and extension/ to match
+              indentation, vscode, template-commands
+  tests/      harness/, then base/, sexp/, reader/, scheme/, elisp/,
+              templates/ and extension/ to match
 code/jekyl/   extension.ts (main), ide.ts (the controller)
   base/       the core: session, process, jsonrpc, debugger, inspector,
               stickers, language, ...
@@ -188,6 +190,7 @@ Your own Lisp, run inside the IDE, as in Emacs and SLY. Shipped in 0.4.0.
 | `define-indentation` | indent calls to an operator your way |
 | `define-command` | a `run-command` method; listed in "VSCLIDE: Run Command" |
 | `define-hook` | run on connect, disconnect, save or eval |
+| `define-template` | text for a new file; listed as `template-NAME` in the picker |
 
 - **Commands:** CLOS; `:before`, `:after` and `:around` methods work
 - **Hooks:** events are classes, so a hook on `event` hears them all;

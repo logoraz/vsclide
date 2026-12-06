@@ -77,9 +77,17 @@
                  (:file "elisp" :depends-on ("reader"
                                              "lexicon"
                                              "forms"))))
+   (:module "templates"
+    :pathname "templates"
+    :depends-on ("base")
+    :components ((:file "license")
+                 (:file "context"     :depends-on ("license"))
+                 (:file "template"    :depends-on ("context"))
+                 (:file "common-lisp" :depends-on ("context"
+                                                   "template"))))
    (:module "extension"
     :pathname "extension"
-    :depends-on ("base" "reader")
+    :depends-on ("base" "reader" "templates")
     :components ((:file "commands")
                  (:file "hooks")
                  (:file "indentation")
@@ -88,7 +96,10 @@
                                                        "hooks"
                                                        "indentation"
                                                        "vscode"))
-                 (:file "config"          :depends-on ("user"))
+                 (:file "template-commands" :depends-on ("commands"
+                                                         "vscode"))
+                 (:file "config"          :depends-on ("user"
+                                                       "template-commands"))
                  (:file "command-methods" :depends-on ("commands"
                                                        "user"))
                  (:file "hook-runner"     :depends-on ("hooks"
@@ -127,7 +138,8 @@ on a loopback socket.")
       :depends-on ("suite")
       :components ((:file "unit")
                    (:file "server")
-                   (:file "slynk")))
+                   (:file "slynk")
+                   (:file "project")))
      (:module "base"
       :depends-on ("suite" "harness")
       :components ((:file "jsonrpc")
@@ -163,6 +175,11 @@ on a loopback socket.")
                    (:file "tokens")
                    (:file "paredit")
                    (:file "document")))
+     (:module "templates"
+      :depends-on ("suite" "harness")
+      :components ((:file "license")
+                   (:file "context")
+                   (:file "common-lisp")))
      (:module "extension"
       :depends-on ("suite" "harness")
       :components ((:file "user")
@@ -172,7 +189,8 @@ on a loopback socket.")
                    (:file "hooks")
                    (:file "hook-runner")
                    (:file "indentation")
-                   (:file "vscode")))
+                   (:file "vscode")
+                   (:file "template-commands")))
      (:file "parent"    :depends-on ("suite"))
      (:file "ide"       :depends-on ("suite" "harness"))
      (:file "repl"      :depends-on ("suite" "harness"))
