@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
+import { Ide } from "../ide";
 import { SourceLocation, locationFile } from "../base/debugger";
-import { symbolAround } from "../lib/completion";
-import { packageAt } from "../lib/forms";
-import { locationOffset } from "../lib/source-location";
+import { symbolAround } from "../reader/completion";
+import { packageAt } from "../reader/forms";
+import { locationOffset } from "../base/source-location";
 
 /**
  * Takes F12 and Ctrl+click to the definitions of a symbol, as far as

@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import { ReplPackage, needsPackageSync } from "../lib/package-sync";
-import { problemText } from "../lib/problem";
-import { Connection, Ide, IdeEvent, Origin } from "../base/ide";
-import { banner } from "../lib/sylvester";
+import { ReplPackage, needsPackageSync } from "../base/package-sync";
+import { problemText } from "../base/problem";
+import { Connection, Ide, IdeEvent, Origin } from "../ide";
+import { banner } from "../base/sylvester";
 
 /** Id of the webview view, as contributed in package.json. */
 export const VIEW_ID = "vsclide.mrepl";

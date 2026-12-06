@@ -1,16 +1,19 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
-import { Completion, tidyDocumentation } from "../base/language";
-import { Features } from "../lib/features";
+import { Ide } from "../ide";
 import {
+  Completion,
   DocumentSymbol,
+  tidyDocumentation,
+} from "../base/language";
+import { Features } from "../reader/features";
+import {
   contextAt,
   plainSymbols,
   rankSymbols,
   symbolBefore,
   wordsIn,
-} from "../lib/completion";
-import { packageAt } from "../lib/forms";
+} from "../reader/completion";
+import { packageAt } from "../reader/forms";
 
 /** Where completions come from. */
 type Mode = "slynk" | "document";

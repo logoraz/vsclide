@@ -8,7 +8,7 @@ import {
   commandOf,
   localEdit,
   parseOutcome,
-} from "../lib/paredit";
+} from "../reader/paredit";
 
 /** The editor command that does what a delete operation stands in for. */
 const NATIVE: Record<string, string> = {
@@ -17,7 +17,7 @@ const NATIVE: Record<string, string> = {
 };
 
 /**
- * Structural editing of Common Lisp: the commands of lib/paredit.ts, one
+ * Structural editing of Common Lisp: the commands of reader/paredit.ts, one
  * for each operation. clide's reader decides what to do (the
  * document/paredit request); without it, an editor-side scanner does the
  * basics. Backspace and Delete are among them: a bracket is moved over,

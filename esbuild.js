@@ -24,10 +24,12 @@ function bundles() {
   if (tests) {
     return [{
       ...shared,
-      entryPoints: globSync("code/jekyl/tests/*.test.ts"),
+      entryPoints: globSync("code/jekyl/tests/**/*.test.ts"),
       format: "cjs",
       platform: "node",
       outdir: "out/tests",
+      // One flat directory, whatever folder a test is in.
+      entryNames: "[name]",
       // Resolved at run time, since it locates its own wasm file.
       external: ["vscode-oniguruma"],
     }];

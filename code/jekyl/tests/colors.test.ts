@@ -8,7 +8,7 @@ import {
   load,
   Loaded,
   MANIFEST,
-} from "./textmate";
+} from "./harness/textmate";
 
 /** Load the grammar with the manifest's color rules applied, once. */
 const loaded: Promise<Loaded> = load(true);

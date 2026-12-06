@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { Connection, EvalResult, Ide } from "../base/ide";
+import { Connection, EvalResult, Ide } from "../ide";
 import { CompileResult, summarize } from "../base/language";
 import {
   Range,
@@ -7,8 +7,8 @@ import {
   packageAt,
   scanForms,
   topLevelFormAt,
-} from "../lib/forms";
-import { DEFAULT_HOST, parseEndpoint } from "../lib/endpoint";
+} from "../reader/forms";
+import { DEFAULT_HOST, parseEndpoint } from "../base/endpoint";
 import { DebugPanel } from "./debug-panel";
 import { Diagnostics } from "./diagnostics";
 import { ReplView } from "./repl";

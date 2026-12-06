@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
+import { Ide } from "../ide";
 
 /**
  * The commands the user's config file defines, in one picker: the

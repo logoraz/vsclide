@@ -1,4 +1,3 @@
-import { DocumentSymbol } from "../lib/completion";
 import { SourceLocation, parseLocation } from "./debugger";
 
 /** A run of characters of a completion that the typed pattern matched. */
@@ -90,6 +89,16 @@ export function parseCompletions(value: unknown): Completion[] {
       text: text(chunk.text),
     })),
   }));
+}
+
+/** A symbol of a document: what it is called and what it does there. */
+export interface DocumentSymbol {
+  name: string;
+  /** "function", "macro", "variable", ... for what a definition makes
+   * of it, else "symbol" or "keyword". */
+  kind: string;
+  /** How often it occurs in the document. */
+  count: number;
 }
 
 /** Return the symbols in VALUE, the reply to document/symbols. */

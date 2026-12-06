@@ -28,17 +28,22 @@ code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
   extension/  the user's Lisp: user, config, commands, hooks,
               indentation, vscode
   tests/      harness/, then base/, reader/ and extension/ to match
-code/jekyl/   extension.ts (wiring), tests/
-  base/       controller and process logic; knows no VS Code API
-  lib/        pure helpers
+code/jekyl/   extension.ts (main), ide.ts (the controller)
+  base/       the core: session, process, jsonrpc, debugger, inspector,
+              stickers, language, ...
+  reader/     the reader arm: forms, tokens, highlight, indent, paredit,
+              ...
+  extension/  the user's Lisp: config, commands, editor-calls
   interface/  everything that touches the VS Code API
   webview/    page scripts of the REPL and debugger
+  tests/      harness/, then base/, reader/ and extension/ to match
 data/syntax/  TextMate grammar, language configuration
 ```
 
 - clide: `base/` knows nothing of the arms; `reader/` and `extension/`
   sit on it, and the files at the top wire everything together
-- jekyl: `base/` holds the stateful parts, `lib/` the pure ones
+- jekyl: the same arms; `base/` knows nothing of them, and `ide.ts`
+  and `interface/` sit on all three
 - No `src` directory; directories are named by role
 
 ## Runtime
@@ -143,7 +148,7 @@ Rules:
 
 ## jekyl
 
-- `base/ide.ts` is the controller; `interface/` adapts it to VS Code
+- `ide.ts` is the controller; `interface/` adapts it to VS Code
 - Features come from the REPL (mREPL, split panes), completion,
   definitions and references, compiler notes, signature help,
   stickers, debugger and inspector, indentation, highlighting

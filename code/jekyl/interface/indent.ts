@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
-import { packageAt } from "../lib/forms";
-import { indentRegion } from "../lib/indent";
-import { IndentRules } from "../lib/indent-rules";
+import { Ide } from "../ide";
+import { packageAt } from "../reader/forms";
+import { indentRegion } from "../reader/indent";
+import { IndentRules } from "../reader/indent-rules";
 
 /** A line and the column to move it to. */
 interface Placement {
@@ -15,7 +15,7 @@ interface Placement {
  * line the cursor is on, or every line of a selection; Enter places the
  * line it opens; Format Selection and Format Document place the lines
  * they cover. The rules are the standard table, over what the running
- * Lisp reports for the macros it has loaded (see lib/indent-rules.ts).
+ * Lisp reports for the macros it has loaded (see reader/indent-rules.ts).
  * Indentation is always spaces.
  */
 export class Indentation

@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
+import { Ide } from "../ide";
 import { tidyDocumentation } from "../base/language";
-import { packageAt } from "../lib/forms";
-import { callAt, signatureFor } from "../lib/signature";
+import { packageAt } from "../reader/forms";
+import { callAt, signatureFor } from "../reader/signature";
 
 /**
  * Shows the lambda list of the operator of the call the cursor is in,

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { Ide, IdeEvent } from "../base/ide";
+import { Ide, IdeEvent } from "../ide";
 import { Session } from "../base/session";
 
 /**

@@ -5,7 +5,7 @@ import {
   RequestHandler,
   RpcClient,
   RpcError,
-} from "../lib/jsonrpc";
+} from "./jsonrpc";
 
 /**
  * How long clide has to answer initialize once it has announced its

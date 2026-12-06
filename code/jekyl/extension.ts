@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { Ide } from "./base/ide";
+import { Ide } from "./ide";
 import {
   LaunchContext,
   clideDirectory,

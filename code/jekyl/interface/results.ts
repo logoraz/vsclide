@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { EvalResult } from "../base/ide";
+import { EvalResult } from "../ide";
 
 const MAX_INLINE = 120;
 

@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
+import { Ide } from "../ide";
 import { Session } from "../base/session";
-import { ConfigReport, configSummary } from "../lib/config";
+import { ConfigReport, configSummary } from "../extension/config";
 
 /**
  * What clide found in the user's config file and the project's

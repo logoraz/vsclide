@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
-import { Ide, IdeEvent } from "../base/ide";
+import { Ide, IdeEvent } from "../ide";
 import { CompileResult } from "../base/language";
 import { Playhead, StickerInfo } from "../base/stickers";
-import { contextAt } from "../lib/completion";
-import { Range as Span, packageAt, scanForms } from "../lib/forms";
+import { contextAt } from "../reader/completion";
+import { Range as Span, packageAt, scanForms } from "../reader/forms";
 import {
   Placed,
   breakpointForm,
@@ -12,7 +12,7 @@ import {
   shiftItems,
   touchedBy,
   within,
-} from "../lib/stickers";
+} from "../reader/stickers";
 import { DebugPanel } from "./debug-panel";
 
 /** What compiling with stickers came to. */

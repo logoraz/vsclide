@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import * as textmate from "vscode-textmate";
-import { load } from "./textmate";
+import { load } from "./harness/textmate";
 
 /** A token: the text it covers and the scopes below the root scope. */
 interface Token {

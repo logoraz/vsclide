@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { activeKeymap } from "../lib/keymap";
-import { OPERATIONS, commandOf } from "../lib/paredit";
-import { MANIFEST } from "./textmate";
+import { activeKeymap } from "../base/keymap";
+import { OPERATIONS, commandOf } from "../reader/paredit";
+import { MANIFEST } from "./harness/textmate";
 
 interface Binding {
   command: string;

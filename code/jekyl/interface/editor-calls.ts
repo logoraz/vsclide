@@ -7,8 +7,8 @@ import {
   parseInput,
   parseMessage,
   parseText,
-} from "../lib/editor-calls";
-import { ErrorCode, RpcError } from "../lib/jsonrpc";
+} from "../extension/editor-calls";
+import { ErrorCode, RpcError } from "../base/jsonrpc";
 
 /**
  * What the user's commands and hooks can ask of VS Code: clide sends

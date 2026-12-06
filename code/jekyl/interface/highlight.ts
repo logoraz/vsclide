@@ -1,16 +1,16 @@
 import * as vscode from "vscode";
-import { Ide } from "../base/ide";
+import { Ide } from "../ide";
 import { Session } from "../base/session";
-import { Features } from "../lib/features";
-import { packageAt, scanForms } from "../lib/forms";
-import { Span, byLine, scan } from "../lib/highlight";
-import { IndentRules } from "../lib/indent-rules";
+import { Features } from "../reader/features";
+import { packageAt, scanForms } from "../reader/forms";
+import { Span, byLine, scan } from "../reader/highlight";
+import { IndentRules } from "../reader/indent-rules";
 import {
   ReaderToken,
   TOKEN_TYPES,
   TYPE_CANDIDATE,
   layered,
-} from "../lib/tokens";
+} from "../reader/tokens";
 
 /** Milliseconds to wait for more rules before coloring again. */
 const SETTLE = 150;
@@ -21,7 +21,7 @@ const SETTLE = 150;
  * parameters and where they are used, calls, comments, strings) and the
  * running Lisp adds to that: calls to macros it has loaded are colored
  * as macros, and forms that `#+` and `#-` remove for this image as
- * comments. Without clide the scan of lib/highlight.ts gives the macros
+ * comments. Without clide the scan of reader/highlight.ts gives the macros
  * and the suppressed forms alone, and the grammar the rest. All follow
  * the image: loading a macro, or a change of *features*, recolors the
  * open files.

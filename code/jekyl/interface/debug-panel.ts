@@ -5,7 +5,7 @@ import {
   FRAME_BATCH,
   locationFile,
 } from "../base/debugger";
-import { Connection, Ide, IdeEvent } from "../base/ide";
+import { Connection, Ide, IdeEvent } from "../ide";
 import { Inspected, InspectorModel } from "../base/inspector";
 import {
   ConnectionSummary,
@@ -15,7 +15,7 @@ import {
   Tab,
   panelState,
 } from "../base/panel";
-import { locationOffset } from "../lib/source-location";
+import { locationOffset } from "../base/source-location";
 
 /** How many parts of an object are fetched at a time. */
 const PART_BATCH = 100;

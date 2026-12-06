@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import { CompileResult, NoteSeverity, atLeast } from "../base/language";
-import { Range } from "../lib/forms";
-import { shiftRange } from "../lib/completion";
-import { Marked, markNotes } from "../lib/notes";
+import { Range } from "../reader/forms";
+import { shiftRange } from "../reader/completion";
+import { Marked, markNotes } from "../reader/notes";
 
 const SEVERITIES: Record<NoteSeverity, vscode.DiagnosticSeverity> = {
   error: vscode.DiagnosticSeverity.Error,

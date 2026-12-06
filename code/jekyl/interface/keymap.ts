@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { EMACS_KEYMAP_EXTENSION, activeKeymap } from "../lib/keymap";
+import { EMACS_KEYMAP_EXTENSION, activeKeymap } from "../base/keymap";
 
 /** Context key the keybindings in package.json test. */
 const CONTEXT_KEY = "vsclide.activeKeymap";
