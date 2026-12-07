@@ -1,7 +1,6 @@
 (defpackage :clide/tests/extension/vscode
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:join-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/tests/suite
                 #:extension-suite)
   (:import-from :clide/base/jsonrpc
@@ -159,16 +158,16 @@ and when no answer comes; an error of the editor is a VSCODE-ERROR."
         (is (equal "hi" (gethash "text" params)))
         (is (equal "warning" (gethash "level" params)))
         (write-message stream (make-response (gethash "id" message) nil)))
-      (is (eq :ok (first (join-thread thread)))))
+      (is (eq :ok (first (bt2:join-thread thread)))))
     (let ((thread (in-thread (lambda () (ask-input "Name?")))))
       (let ((message (read-message stream)))
         (write-message stream (make-response (gethash "id" message) nil)))
-      (is (equal '(:ok nil) (join-thread thread))))
+      (is (equal '(:ok nil) (bt2:join-thread thread))))
     (let ((thread (in-thread (lambda () (show-message "x")))))
       (let ((message (read-message stream)))
         (write-message stream (make-error-response (gethash "id" message)
                                                    -32010 "No editor.")))
-      (let ((outcome (join-thread thread)))
+      (let ((outcome (bt2:join-thread thread)))
         (is (eq :error (first outcome)))
         (is (typep (second outcome) 'vscode-error))
         (is (not (typep (second outcome) 'vscode-timeout)))))))

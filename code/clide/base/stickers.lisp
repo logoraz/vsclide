@@ -1,7 +1,6 @@
 (defpackage :clide/base/stickers
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise
@@ -112,7 +111,7 @@ in the image of CLIENT."
 (defun ensure-stickers (ide client)
   "Load slynk's stickers contrib into the server of CLIENT, with the
 function breakpoints call, unless they are there."
-  (with-lock-held ((ide-load-lock ide))
+  (bt2:with-lock-held ((ide-load-lock ide))
     (unless (stickers-loaded-p client)
       (dolist (module '("slynk/stickers" "slynk-stickers"))
         (require-module client module)

@@ -1,7 +1,6 @@
 (defpackage :clide/extension/hook-runner
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/extension/user
                 #:user-package-name
                 #:describe-condition)
@@ -39,5 +38,5 @@ that what happened never waits for them.  Return the thread, or NIL when
 no hook wants EVENT."
   (let ((hooks (hooks-for event)))
     (when hooks
-      (make-thread (lambda () (run-hooks hooks event))
-                   :name "clide-hooks"))))
+      (bt2:make-thread (lambda () (run-hooks hooks event))
+                       :name "clide-hooks"))))

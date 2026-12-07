@@ -1,8 +1,6 @@
 (defpackage :clide/extension/commands
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:export #:command
            #:command-name
            #:command-description
@@ -43,24 +41,24 @@ the user; anything else it returns is not."))
 (defvar *commands* (make-hash-table :test 'equal)
   "The commands known, by name.")
 
-(defvar *lock* (make-lock :name "clide-commands")
+(defvar *lock* (bt2:make-lock :name "clide-commands")
   "Held while *COMMANDS* is read or changed: the config can load again
 while the picker asks for the list.")
 
 (defun register-command (command)
   "Make COMMAND known under its name, in place of any with that name,
 and return it."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (setf (gethash (command-name command) *commands*) command)))
 
 (defun find-command (name)
   "Return the command called NAME, or NIL."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (values (gethash name *commands*))))
 
 (defun list-commands ()
   "Return the commands known, in the order of their names."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (sort (loop :for command :being :the :hash-values :of *commands*
                 :collect command)
           #'string< :key #'command-name)))

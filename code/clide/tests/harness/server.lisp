@@ -1,7 +1,6 @@
 (defpackage :clide/tests/harness/server
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:make-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :usocket
                 #:socket-connect
                 #:socket-close
@@ -76,9 +75,9 @@ stream."
 (defun in-thread (function)
   "Run FUNCTION in a thread and return the thread, which returns
 (:OK VALUE) or, when FUNCTION signals an error, (:ERROR CONDITION)."
-  (make-thread (lambda ()
-                 (handler-case (list :ok (funcall function))
-                   (error (condition) (list :error condition))))))
+  (bt2:make-thread (lambda ()
+                     (handler-case (list :ok (funcall function))
+                       (error (condition) (list :error condition))))))
 
 (defmacro with-test-client ((server stream) &body body)
   "Run BODY with SERVER, started, with ping, and with a client that has

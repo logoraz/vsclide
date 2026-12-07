@@ -1,7 +1,6 @@
 (defpackage :clide/tests/base/server-calls
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:join-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/tests/suite
                 #:base-suite)
   (:import-from :usocket
@@ -52,7 +51,7 @@ is what the call returns."
         (is (equal "hello" (gethash "text" (gethash "params" message))))
         (write-message stream (make-response (gethash "id" message)
                                              (make-object "done" t))))
-      (let ((outcome (join-thread thread)))
+      (let ((outcome (bt2:join-thread thread)))
         (is (eq :ok (first outcome)))
         (is (eq t (gethash "done" (second outcome))))))))
 
@@ -65,7 +64,7 @@ is what the call returns."
       (let ((message (read-message stream)))
         (write-message stream (make-error-response (gethash "id" message)
                                                    -32010 "No editor.")))
-      (let ((outcome (join-thread thread)))
+      (let ((outcome (bt2:join-thread thread)))
         (is (eq :error (first outcome)))
         (is (eql -32010 (jsonrpc-error-code (second outcome))))
         (is (equal "No editor." (jsonrpc-error-message (second outcome))))))))
@@ -78,7 +77,7 @@ reply, when it comes, harms nothing."
                    (lambda () (request-client server "ui/input" nil
                                               :timeout 0.3)))))
       (let ((message (read-message stream)))
-        (let ((outcome (join-thread thread)))
+        (let ((outcome (bt2:join-thread thread)))
           (is (eq :error (first outcome)))
           (is (eql +client-timeout+ (jsonrpc-error-code (second outcome)))))
         (write-message stream (make-response (gethash "id" message) "late")))
@@ -113,7 +112,7 @@ reply, when it comes, harms nothing."
                                                       :timeout 20)))))
              (read-message stream)
              (socket-close socket)
-             (let ((outcome (join-thread thread)))
+             (let ((outcome (bt2:join-thread thread)))
                (is (eq :error (first outcome)))
                (is (eql +client-unavailable+
                         (jsonrpc-error-code (second outcome))))

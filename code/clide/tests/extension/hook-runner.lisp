@@ -1,7 +1,6 @@
 (defpackage :clide/tests/extension/hook-runner
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:join-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/tests/suite
                 #:extension-suite)
   (:import-from :usocket
@@ -60,7 +59,7 @@ does not stop the next."
                        clide/tests/extension/hook-runner::locutus-event ()
                      (push :three clide/tests/extension/hook-runner::*fired*))")
   (let ((*error-output* (make-broadcast-stream)))
-    (join-thread (fire-hook (make-instance 'locutus-event))))
+    (bt2:join-thread (fire-hook (make-instance 'locutus-event))))
   (is (equal '(:three :one) *fired*))
   (is (null (fire-hook (make-instance 'locutus-quiet-event)))))
 

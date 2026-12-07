@@ -1,8 +1,6 @@
 (defpackage :clide/extension/config
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise
@@ -88,7 +86,7 @@ is in them."))
 (defvar *project-state* nil
   "What the last load of the project's file found, or NIL.")
 
-(defvar *lock* (make-lock :name "clide-config")
+(defvar *lock* (bt2:make-lock :name "clide-config")
   "Held while the config loads and while *STATE* and the project's
 state change.")
 
@@ -150,7 +148,7 @@ state.  A PATH of NIL or a file that is not there is no problem."
 
 (defun reload-config (path)
   "Load the config file PATH again, keep what was found, and return it."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (setf *state* (load-config path))))
 
 (defun project-file (root)
@@ -160,7 +158,7 @@ state.  A PATH of NIL or a file that is not there is no problem."
 (defun set-project (root)
   "Make the folder ROOT the project, or no project when ROOT is NIL, load
 its .vsclide.lisp, and return what was found, or NIL with no project."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (setf *project-path* (and root (project-file root))
           *project-state* (and *project-path*
                                (load-config *project-path*)))))
@@ -168,7 +166,7 @@ its .vsclide.lisp, and return what was found, or NIL with no project."
 (defun reload-project ()
   "Load the project's file again, keep what was found and return it, or
 return NIL when there is no project."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (setf *project-state* (and *project-path*
                                (load-config *project-path*)))))
 
@@ -190,7 +188,7 @@ PROJECT, a state or NIL, in it."
   (register-method server "config/problems"
                    (lambda (params)
                      (declare (ignore params))
-                     (with-lock-held (*lock*)
+                     (bt2:with-lock-held (*lock*)
                        (state-object *state*))))
   (register-method server "config/reload"
                    (lambda (params)
@@ -207,6 +205,6 @@ PROJECT, a state or NIL, in it."
                          (raise +invalid-params+
                                 "root must be a string or null."))
                        (set-project (and (stringp root) root))
-                       (with-lock-held (*lock*)
+                       (bt2:with-lock-held (*lock*)
                          (state-object *state*)))))
   server)

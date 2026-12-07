@@ -1,9 +1,6 @@
 (defpackage :clide/tests/harness/slynk
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:make-thread
-                #:with-lock-held
-                #:destroy-thread)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :usocket
                 #:socket-connect
                 #:socket-close
@@ -75,15 +72,15 @@ with BODY, so that none is left sleeping."
         (watchdog (gensym "WATCHDOG")))
     `(let* ((,finished nil)
             (,watchdog
-              (make-thread (lambda ()
-                             (sleep ,seconds)
-                             (unless ,finished
-                               (ignore-errors
-                                (socket-shutdown ,socket :io))))
-                           :name "test-watchdog")))
+              (bt2:make-thread (lambda ()
+                                 (sleep ,seconds)
+                                 (unless ,finished
+                                   (ignore-errors
+                                    (socket-shutdown ,socket :io))))
+                               :name "test-watchdog")))
        (unwind-protect (progn ,@body)
          (setf ,finished t)
-         (ignore-errors (destroy-thread ,watchdog))))))
+         (ignore-errors (bt2:destroy-thread ,watchdog))))))
 
 (defvar *slynk-process* nil
   "The process of the slynk server shared by all tests, once started.")
@@ -246,12 +243,12 @@ reading more messages when none is kept.  It is removed from SESSION."
   "Close every REPL and every slynk connection HUB holds, so that no
 reader or REPL thread outlives the test that opened it, and the image
 can exit at once."
-  (dolist (ide (with-lock-held
+  (dolist (ide (bt2:with-lock-held
                    ((clide/base/hub::hub-lock hub))
                  (loop :for ide :being :the :hash-values
                          :of (clide/base/hub::hub-connections hub)
                        :collect ide)))
-    (dolist (id (with-lock-held
+    (dolist (id (bt2:with-lock-held
                     ((clide/base/hub::ide-lock ide))
                   (loop :for id :being :the :hash-keys
                           :of (clide/base/hub::ide-repls ide)

@@ -1,8 +1,6 @@
 (defpackage :clide/base/hub
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise
@@ -90,7 +88,7 @@ the notifying of clients."))
   "The connections of the IDE: the server to notify, the table of open
 connections by id, and the slynk event handlers they share."
   server
-  (lock (make-lock :name "clide-hub"))
+  (lock (bt2:make-lock :name "clide-hub"))
   (connections (make-hash-table) :type hash-table)
   (next-id 1 :type integer)
   (handlers (make-hash-table) :type hash-table))
@@ -101,8 +99,8 @@ connections by id, and the slynk event handlers they share."
    (name :initarg :name :reader ide-name)
    (host :initarg :host :reader ide-host)
    (port :initarg :port :reader ide-port)
-   (lock :initform (make-lock :name "clide-ide") :reader ide-lock)
-   (load-lock :initform (make-lock :name "clide-ide-load")
+   (lock :initform (bt2:make-lock :name "clide-ide") :reader ide-lock)
+   (load-lock :initform (bt2:make-lock :name "clide-ide-load")
               :reader ide-load-lock)
    (client :initform nil :accessor ide-client)
    (repls :initform (make-hash-table) :reader ide-repls))
@@ -191,7 +189,7 @@ connectionId of IDE."
 
 (defun require-client (ide)
   "Return the open slynk client of IDE, or raise +NOT-CONNECTED+."
-  (let ((client (with-lock-held ((ide-lock ide))
+  (let ((client (bt2:with-lock-held ((ide-lock ide))
                   (ide-client ide))))
     (if (and client (client-open-p client))
         client
@@ -205,7 +203,7 @@ none named it is the only open connection.  Raise +NOT-CONNECTED+ when
 there is none, or the one named is not open, and +INVALID-PARAMS+ when
 several are open and none is named."
   (let ((id (optional-integer params "connectionId")))
-    (with-lock-held ((hub-lock hub))
+    (bt2:with-lock-held ((hub-lock hub))
       (let ((table (hub-connections hub)))
         (cond (id (or (gethash id table)
                       (raise +not-connected+
@@ -223,7 +221,7 @@ several are open and none is named."
   "Return the connection FIND-CONNECTION would, or NIL when none is open
 and PARAMS names none."
   (if (or (optional-integer params "connectionId")
-          (plusp (with-lock-held ((hub-lock hub))
+          (plusp (bt2:with-lock-held ((hub-lock hub))
                    (hash-table-count (hub-connections hub)))))
       (find-connection hub params)
       nil))
@@ -232,10 +230,10 @@ and PARAMS names none."
   "Remove IDE from the table of its hub, and return its client, if any;
 the REPLs go with it."
   (let ((hub (ide-hub ide)))
-    (with-lock-held ((hub-lock hub))
+    (bt2:with-lock-held ((hub-lock hub))
       (when (eq ide (gethash (ide-id ide) (hub-connections hub)))
         (remhash (ide-id ide) (hub-connections hub))))
-    (with-lock-held ((ide-lock ide))
+    (bt2:with-lock-held ((ide-lock ide))
       (prog1 (ide-client ide)
         (setf (ide-client ide) nil)
         (clrhash (ide-repls ide))))))
@@ -258,7 +256,7 @@ connection and the event, and must not block."
 (defun find-repl (ide params)
   "Return the REPL named by the replId parameter, or raise."
   (let* ((id (required-integer params "replId"))
-         (repl (with-lock-held ((ide-lock ide))
+         (repl (bt2:with-lock-held ((ide-lock ide))
                  (gethash id (ide-repls ide)))))
     (or repl
         (raise +invalid-params+ (format nil "No REPL ~d." id)))))

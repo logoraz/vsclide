@@ -1,8 +1,6 @@
 (defpackage :clide/templates/template
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:export #:template
            #:make-template
            #:template-name
@@ -50,7 +48,7 @@ can act on."))
 (defvar *templates* (make-hash-table :test 'equal)
   "The templates known, by name.")
 
-(defvar *lock* (make-lock :name "clide-templates")
+(defvar *lock* (bt2:make-lock :name "clide-templates")
   "Held while *TEMPLATES* is read or changed.")
 
 (defvar *registrar* nil
@@ -60,7 +58,7 @@ extension sets it to make each template a command.")
 (defun register-template (template)
   "Make TEMPLATE known under its name, in place of any with that name,
 tell *REGISTRAR* of it, and return it."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (setf (gethash (template-name template) *templates*) template))
   (when *registrar*
     (funcall *registrar* template))
@@ -73,12 +71,12 @@ names a template."
 
 (defun find-template (name)
   "Return the template called NAME, a string or a symbol, or NIL."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (values (gethash (normalize name) *templates*))))
 
 (defun list-templates ()
   "Return the templates known, in the order of their names."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (sort (loop :for template :being :the :hash-values :of *templates*
                 :collect template)
           #'string< :key #'template-name)))

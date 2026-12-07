@@ -1,14 +1,6 @@
 (defpackage :clide/base/server
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:make-thread
-                #:join-thread
-                #:current-thread
-                #:make-semaphore
-                #:signal-semaphore
-                #:wait-on-semaphore
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :usocket
                 #:socket-listen
                 #:socket-connect
@@ -63,7 +55,7 @@
   (methods (make-hash-table :test #'equal) :type hash-table)
   (token "" :type string)
   (log-fn #'ignore-log :type function)
-  (lock (make-lock :name "clide-server"))
+  (lock (bt2:make-lock :name "clide-server"))
   (listener nil)
   (host nil)
   (port nil)
@@ -77,8 +69,8 @@
 from several threads, so every write holds WRITE-LOCK."
   socket
   stream
-  (write-lock (make-lock :name "clide-connection-write"))
-  (close-lock (make-lock :name "clide-connection-close"))
+  (write-lock (bt2:make-lock :name "clide-connection-write"))
+  (close-lock (bt2:make-lock :name "clide-connection-close"))
   (closed nil)
   (ready nil))
 
@@ -94,7 +86,7 @@ from several threads, so every write holds WRITE-LOCK."
   "A request waiting for the client's reply: the CONNECTION it was sent
 on, and the REPLY, a response object, once it has come."
   connection
-  (semaphore (make-semaphore))
+  (semaphore (bt2:make-semaphore))
   (reply nil))
 
 (defun make-server (&key token log-fn)
@@ -183,7 +175,7 @@ a notification.  Unknown methods yield +METHOD-NOT-FOUND+."
 
 (defun send-message (connection message)
   "Write MESSAGE to CONNECTION, one writer at a time."
-  (with-lock-held ((connection-write-lock connection))
+  (bt2:with-lock-held ((connection-write-lock connection))
     (write-message (connection-stream connection) message)))
 
 (defun initialize-token (request)
@@ -234,14 +226,14 @@ a result or an error, and no method."
 (defun deliver-reply (server reply)
   "Hand REPLY, a response object, to the thread that waits for it.  A
 reply nobody waits for, as after a timeout, is dropped."
-  (let ((call (with-lock-held ((server-lock server))
+  (let ((call (bt2:with-lock-held ((server-lock server))
                 (let* ((id (gethash "id" reply))
                        (call (gethash id (server-calls server))))
                   (remhash id (server-calls server))
                   call))))
     (when call
       (setf (call-reply call) reply)
-      (signal-semaphore (call-semaphore call)))))
+      (bt2:signal-semaphore (call-semaphore call)))))
 
 (defun serve-requests (server connection)
   "Read requests from CONNECTION until it closes.  Each request runs
@@ -254,8 +246,9 @@ them."
         :do (if (reply-message-p request)
                 (deliver-reply server request)
                 (let ((request request))
-                  (make-thread (lambda () (answer server connection request))
-                               :name "clide-request")))))
+                  (bt2:make-thread
+                   (lambda () (answer server connection request))
+                   :name "clide-request")))))
 
 (defun serve-connection (server connection)
   "Handshake, then answer requests on CONNECTION until it closes.
@@ -279,7 +272,7 @@ with +UNAUTHORIZED+ and close."
   "Shut down and close the socket of CONNECTION, the first time only.
 Shutting down wakes a thread blocked reading the socket.  A second
 shutdown could hit another socket that has reused the descriptor."
-  (let ((first-time (with-lock-held ((connection-close-lock connection))
+  (let ((first-time (bt2:with-lock-held ((connection-close-lock connection))
                       (unless (connection-closed connection)
                         (setf (connection-closed connection) t)))))
     (when first-time
@@ -289,7 +282,7 @@ shutdown could hit another socket that has reused the descriptor."
 (defun fail-calls (server connection)
   "Answer every call waiting on CONNECTION with an error, as the
 connection has closed and no reply will come."
-  (let ((calls (with-lock-held ((server-lock server))
+  (let ((calls (bt2:with-lock-held ((server-lock server))
                  (loop :for id :being :the :hash-keys :of (server-calls server)
                          :using (hash-value call)
                        :when (eq (call-connection call) connection)
@@ -299,13 +292,13 @@ connection has closed and no reply will come."
       (setf (call-reply call)
             (make-error-response nil +client-unavailable+
                                  "The editor went away."))
-      (signal-semaphore (call-semaphore call)))))
+      (bt2:signal-semaphore (call-semaphore call)))))
 
 (defun forget-connection (server connection)
   "Close CONNECTION and remove it from the registry."
   (setf (connection-ready connection) nil)
   (close-connection connection)
-  (with-lock-held ((server-lock server))
+  (bt2:with-lock-held ((server-lock server))
     (setf (server-connections server)
           (remove connection (server-connections server))))
   (fail-calls server connection))
@@ -314,20 +307,20 @@ connection has closed and no reply will come."
   "Serve SOCKET in a new thread and record it in the registry.
 Return the thread."
   (let ((connection (make-connection socket (socket-stream socket))))
-    (with-lock-held ((server-lock server))
+    (bt2:with-lock-held ((server-lock server))
       (push connection (server-connections server)))
-    (make-thread (lambda ()
-                   (unwind-protect
-                        (serve-connection server connection)
-                     (forget-connection server connection)))
-                 :name "clide-connection")))
+    (bt2:make-thread (lambda ()
+                       (unwind-protect
+                            (serve-connection server connection)
+                         (forget-connection server connection)))
+                     :name "clide-connection")))
 
 (defun broadcast (server method params)
   "Send a notification for METHOD with PARAMS to every client that has
 completed the handshake.  A client that cannot be written to is
 skipped; its own thread notices the closed connection."
   (let ((message (make-notification method params))
-        (connections (with-lock-held ((server-lock server))
+        (connections (bt2:with-lock-held ((server-lock server))
                        (copy-list (server-connections server)))))
     (dolist (connection connections)
       (when (connection-ready connection)
@@ -342,13 +335,13 @@ longest, to run METHOD with PARAMS and return its result, a JSON value.
 Wait up to TIMEOUT seconds.  Raise +CLIENT-UNAVAILABLE+ when there is no
 client or it goes away, +CLIENT-TIMEOUT+ when it does not answer in
 time, and the error the client answers with, as a JSONRPC-ERROR."
-  (let* ((connection (with-lock-held ((server-lock server))
+  (let* ((connection (bt2:with-lock-held ((server-lock server))
                        (find-if #'connection-ready
                                 (server-connections server)
                                 :from-end t)))
          (call (and connection (make-call connection)))
          (id (and call
-                  (with-lock-held ((server-lock server))
+                  (bt2:with-lock-held ((server-lock server))
                     (let ((id (incf (server-next-call server))))
                       (setf (gethash id (server-calls server)) call)
                       id)))))
@@ -356,11 +349,11 @@ time, and the error the client answers with, as a JSONRPC-ERROR."
       (raise +client-unavailable+ "No editor is connected."))
     (handler-case (send-message connection (make-request id method params))
       (error ()
-        (with-lock-held ((server-lock server))
+        (bt2:with-lock-held ((server-lock server))
           (remhash id (server-calls server)))
         (raise +client-unavailable+ "The editor cannot be reached.")))
-    (unless (wait-on-semaphore (call-semaphore call) :timeout timeout)
-      (with-lock-held ((server-lock server))
+    (unless (bt2:wait-on-semaphore (call-semaphore call) :timeout timeout)
+      (bt2:with-lock-held ((server-lock server))
         (remhash id (server-calls server)))
       (raise +client-timeout+
              (format nil "The editor did not answer ~a in ~a seconds."
@@ -400,14 +393,14 @@ the actual port.  PORT 0 picks an ephemeral port."
           (server-host server) host
           (server-port server) (get-local-port listener)
           (server-accept-thread server)
-          (make-thread (lambda () (accept-loop server listener))
-                       :name "clide-accept"))
+          (bt2:make-thread (lambda () (accept-loop server listener))
+                           :name "clide-accept"))
     (server-port server)))
 
 (defun stop-server (server)
   "Close the listener and every open connection."
   (let (listener thread)
-    (with-lock-held ((server-lock server))
+    (bt2:with-lock-held ((server-lock server))
       (setf listener (server-listener server)
             thread (server-accept-thread server)
             (server-listener server) nil
@@ -418,10 +411,10 @@ the actual port.  PORT 0 picks an ephemeral port."
       (ignore-errors
        (socket-close (socket-connect (server-host server)
                                      (server-port server))))
-      (when (and thread (not (eq thread (current-thread))))
-        (ignore-errors (join-thread thread)))
+      (when (and thread (not (eq thread (bt2:current-thread))))
+        (ignore-errors (bt2:join-thread thread)))
       (ignore-errors (socket-close listener)))
-    (dolist (connection (with-lock-held ((server-lock server))
+    (dolist (connection (bt2:with-lock-held ((server-lock server))
                           (copy-list (server-connections server))))
       (close-connection connection))
     nil))

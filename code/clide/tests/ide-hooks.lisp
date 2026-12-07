@@ -1,9 +1,6 @@
 (defpackage :clide/tests/ide-hooks
   (:use :cl :5am)
-  (:import-from :bordeaux-threads-2
-                #:make-semaphore
-                #:signal-semaphore
-                #:wait-on-semaphore)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/tests/suite
                 #:interface-suite)
   (:import-from :clide/extension/hooks
@@ -46,13 +43,14 @@
 (defun listen-for (name type)
   "Register a hook called NAME on the events of TYPE, and return a
 semaphore it signals and a function that returns the events heard."
-  (let ((semaphore (make-semaphore))
+  (let ((semaphore (bt2:make-semaphore))
         (events '()))
     (register-hook (make-instance 'hook
                                   :name name :event-type type
-                                  :function (lambda (event)
-                                              (push event events)
-                                              (signal-semaphore semaphore))))
+                                  :function
+                                  (lambda (event)
+                                    (push event events)
+                                    (bt2:signal-semaphore semaphore))))
     (values semaphore (lambda () (reverse events)))))
 
 (test hooks-hear-connect-eval-and-disconnect
@@ -67,17 +65,17 @@ hooks, with what happened."
         (with-ide (session slynk-port)
           (let ((id (gethash "connectionId"
                              (connect-ide session slynk-port))))
-            (is (wait-on-semaphore connected :timeout 10))
+            (is (bt2:wait-on-semaphore connected :timeout 10))
             (is (eql id (ide-id (event-ide (first (funcall connects))))))
             (eval-ide session "(+ 1 1)")
-            (is (wait-on-semaphore evaluated :timeout 10))
+            (is (bt2:wait-on-semaphore evaluated :timeout 10))
             (let ((event (first (funcall evals))))
               (is (equal "(+ 1 1)" (event-code event)))
               (is (event-ok event))
               (is (equal "2" (event-value event))))
             (rpc session "ide/disconnect"
                  (make-object "connectionId" id))
-            (is (wait-on-semaphore disconnected :timeout 10))
+            (is (bt2:wait-on-semaphore disconnected :timeout 10))
             (is (equal "disconnected"
                        (event-reason (first (funcall disconnects)))))))))))
 
@@ -92,7 +90,7 @@ the eval hooks too."
         (setf (gethash "debug" params) t)
         (is (equal "5" (gethash "value"
                                 (result (rpc session "ide/eval" params))))))
-      (is (wait-on-semaphore evaluated :timeout 10))
+      (is (bt2:wait-on-semaphore evaluated :timeout 10))
       (let ((event (first (funcall evals))))
         (is (equal "(+ 2 3)" (event-code event)))
         (is (event-ok event))
@@ -107,7 +105,7 @@ output and the printed value."
       (connect-ide session slynk-port)
       (let ((id (create-repl session)))
         (repl-send session id "(progn (princ \"hi\") (+ 3 4))")
-        (is (wait-on-semaphore evaluated :timeout 10))
+        (is (bt2:wait-on-semaphore evaluated :timeout 10))
         (let ((event (first (funcall evals))))
           (is (equal "(progn (princ \"hi\") (+ 3 4))" (event-code event)))
           (is (event-ok event))

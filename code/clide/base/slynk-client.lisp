@@ -1,14 +1,6 @@
 (defpackage :clide/base/slynk-client
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:make-thread
-                #:current-thread
-                #:thread-alive-p
-                #:with-lock-held
-                #:make-condition-variable
-                #:condition-wait
-                #:condition-notify)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :usocket
                 #:socket-connect
                 #:socket-close
@@ -65,8 +57,8 @@
   "A connection to a slynk server."
   socket
   stream
-  (write-lock (make-lock :name "slynk-client-write"))
-  (lock (make-lock :name "slynk-client"))
+  (write-lock (bt2:make-lock :name "slynk-client-write"))
+  (lock (bt2:make-lock :name "slynk-client"))
   (pending (make-hash-table) :type hash-table)
   (channels (make-hash-table) :type hash-table)
   (next-id 1 :type integer)
@@ -89,7 +81,7 @@ Signals SLYNK-ERROR when the connection is closed or cannot be written."
   (when (client-closed client)
     (fail "not connected to slynk"))
   (handler-case
-      (with-lock-held ((client-write-lock client))
+      (bt2:with-lock-held ((client-write-lock client))
         (write-wire-message (client-stream client) form))
     (error (condition)
       (fail "cannot write to slynk: ~a" condition))))
@@ -101,7 +93,7 @@ value.  The status is :OK with the result, :ABORT with the server's
 message, :INVALID with the server's message, or :CLOSED with the
 reason when the connection ends first.  PACKAGE is a package name or
 NIL; THREAD is T, :REPL-THREAD or a thread id."
-  (let ((id (with-lock-held ((client-lock client))
+  (let ((id (bt2:with-lock-held ((client-lock client))
               (when (client-closed client)
                 (fail "not connected to slynk"))
               (let ((id (client-next-id client)))
@@ -111,7 +103,7 @@ NIL; THREAD is T, :REPL-THREAD or a thread id."
     (handler-case
         (send-form client `(:emacs-rex ,form ,package ,thread ,id))
       (slynk-error (condition)
-        (with-lock-held ((client-lock client))
+        (bt2:with-lock-held ((client-lock client))
           (remhash id (client-pending client)))
         (error condition)))
     id))
@@ -123,31 +115,31 @@ The status is :OK with the result, :ABORT with the server's message,
 abort is how a request that left its thread, as a restart does,
 ends.  Signals SLYNK-ERROR when TIMEOUT seconds pass without a reply;
 a TIMEOUT of NIL waits for ever."
-  (let ((lock (make-lock :name "slynk-call"))
-        (condition (make-condition-variable))
+  (let ((lock (bt2:make-lock :name "slynk-call"))
+        (condition (bt2:make-condition-variable))
         (done nil)
         (status nil)
         (value nil))
     (client-rex client form
                 (lambda (new-status new-value)
-                  (with-lock-held (lock)
+                  (bt2:with-lock-held (lock)
                     (setf status new-status
                           value new-value
                           done t)
-                    (condition-notify condition)))
+                    (bt2:condition-notify condition)))
                 :package package
                 :thread thread)
     (let ((deadline (and timeout
                          (+ (get-internal-real-time)
                             (* timeout internal-time-units-per-second)))))
-      (with-lock-held (lock)
+      (bt2:with-lock-held (lock)
         (loop :until done
               :do (let ((left (and deadline
                                    (/ (- deadline (get-internal-real-time))
                                       internal-time-units-per-second))))
                     (when (and left (<= left 0))
                       (fail "no reply from slynk after ~d seconds" timeout))
-                    (condition-wait condition lock :timeout left)))))
+                    (bt2:condition-wait condition lock :timeout left)))))
     (values status value)))
 
 (defun client-call (client form &key package (thread t) (timeout 30))
@@ -176,7 +168,7 @@ of NIL waits for ever."
   "Register HANDLER and return the new channel id.
 HANDLER is called in the reader thread with a selector keyword and the
 list of arguments of each message the server sends to the channel."
-  (with-lock-held ((client-lock client))
+  (bt2:with-lock-held ((client-lock client))
     (let ((id (client-next-channel client)))
       (incf (client-next-channel client))
       (setf (gethash id (client-channels client)) handler)
@@ -184,7 +176,7 @@ list of arguments of each message the server sends to the channel."
 
 (defun close-channel (client id)
   "Forget the handler for channel ID."
-  (with-lock-held ((client-lock client))
+  (bt2:with-lock-held ((client-lock client))
     (remhash id (client-channels client))))
 
 (defun channel-send (client server-id selector &rest args)
@@ -200,7 +192,7 @@ list of arguments of each message the server sends to the channel."
 
 (defun take-pending (client id)
   "Remove and return the callback waiting for reply ID, or NIL."
-  (with-lock-held ((client-lock client))
+  (bt2:with-lock-held ((client-lock client))
     (prog1 (gethash id (client-pending client))
       (remhash id (client-pending client)))))
 
@@ -216,7 +208,7 @@ list of arguments of each message the server sends to the channel."
 
 (defun handle-channel-send (client id message)
   "Deliver MESSAGE, a selector and arguments, to channel ID."
-  (let ((handler (with-lock-held ((client-lock client))
+  (let ((handler (bt2:with-lock-held ((client-lock client))
                    (gethash id (client-channels client)))))
     (if (and handler (consp message) (keywordp (first message)))
         (funcall handler (first message) (rest message))
@@ -271,7 +263,7 @@ REASON, a string.  The reader thread closes the socket when it ends.
 Safe to call more than once."
   (let ((callbacks '())
         (first-time nil))
-    (with-lock-held ((client-lock client))
+    (bt2:with-lock-held ((client-lock client))
       (unless (client-closed client)
         (setf (client-closed client) t
               first-time t)
@@ -337,8 +329,8 @@ LOG-FN takes a format control and arguments."
           (when secret
             (write-packet (client-stream client) secret))
           (setf (client-reader client)
-                (make-thread (lambda () (read-loop client))
-                             :name "clide-slynk-reader")))
+                (bt2:make-thread (lambda () (read-loop client))
+                                 :name "clide-slynk-reader")))
       (error (condition)
         (ignore-errors (socket-close socket))
         (fail "cannot start slynk connection: ~a" condition)))
@@ -348,7 +340,7 @@ LOG-FN takes a format control and arguments."
   "Close CLIENT and give its reader thread a moment to finish."
   (finish-client client "closed by clide")
   (let ((reader (client-reader client)))
-    (when (and reader (not (eq reader (current-thread))))
+    (when (and reader (not (eq reader (bt2:current-thread))))
       (loop :repeat 40
-            :while (thread-alive-p reader)
+            :while (bt2:thread-alive-p reader)
             :do (sleep 0.05)))))

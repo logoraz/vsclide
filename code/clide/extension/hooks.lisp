@@ -1,8 +1,6 @@
 (defpackage :clide/extension/hooks
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:export #:event
            #:event-ide
            #:connect-event
@@ -88,14 +86,14 @@ EVENT-TYPE of the events it wants, and the FUNCTION to call with one."))
 (defvar *hooks* '()
   "The hooks known, in the order they were first defined.")
 
-(defvar *lock* (make-lock :name "clide-hooks")
+(defvar *lock* (bt2:make-lock :name "clide-hooks")
   "Held while *HOOKS* is read or changed: the config can load again
 while an event fires.")
 
 (defun register-hook (hook)
   "Make HOOK known under its name, in the place of any hook with that
 name, or last, and return it."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (let ((old (position (hook-name hook) *hooks*
                          :key #'hook-name :test #'string=)))
       (if old
@@ -107,12 +105,12 @@ name, or last, and return it."
 
 (defun find-hook (name)
   "Return the hook called NAME, or NIL."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (find name *hooks* :key #'hook-name :test #'string=)))
 
 (defun list-hooks ()
   "Return the hooks known, in order."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (copy-list *hooks*)))
 
 (defun hooks-for (event)

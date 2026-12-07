@@ -1,8 +1,6 @@
 (defpackage :clide/extension/indentation
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object)
   (:import-from :clide/base/server
@@ -35,7 +33,7 @@ evaluated and no macro has to be loaded."))
 (defvar *rules* (make-hash-table :test 'equal)
   "The specs known, by the lower case name of the operator.")
 
-(defvar *lock* (make-lock :name "clide-indentations")
+(defvar *lock* (bt2:make-lock :name "clide-indentations")
   "Held while *RULES* is read or changed: the config can load again
 while the editor asks for the list.")
 
@@ -63,19 +61,19 @@ one."
   (unless (indentation-spec-p spec)
     (error "~s is not an indentation spec." spec))
   (let ((key (operator-name name)))
-    (with-lock-held (*lock*)
+    (bt2:with-lock-held (*lock*)
       (setf (gethash key *rules*) spec))
     key))
 
 (defun find-indentation (name)
   "Return the spec for the operator NAME, and true when there is one."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (gethash (operator-name name) *rules*)))
 
 (defun list-indentations ()
   "Return the rules known as (NAME . SPEC) conses, in the order of the
 names."
-  (with-lock-held (*lock*)
+  (bt2:with-lock-held (*lock*)
     (sort (loop :for name :being :the :hash-keys :of *rules*
                   :using (hash-value spec)
                 :collect (cons name spec))

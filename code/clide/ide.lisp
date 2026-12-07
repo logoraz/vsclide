@@ -1,7 +1,6 @@
 (defpackage :clide/ide
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object
                 #:raise
@@ -168,7 +167,7 @@ Nobody can answer a debugger yet, and the thread would wait for ever."
 
 (defun connection-closed (ide client reason)
   "Forget CLIENT if it is still the client of IDE and tell jekyl."
-  (let ((current (with-lock-held ((ide-lock ide))
+  (let ((current (bt2:with-lock-held ((ide-lock ide))
                    (eq client (ide-client ide)))))
     (when current
       (forget-connection ide)
@@ -208,11 +207,11 @@ connectionId, closed first, or a new one with the next free id."
   (let ((host (or (optional-string params "host") "127.0.0.1"))
         (port (required-integer params "port"))
         (id (optional-integer params "connectionId")))
-    (let ((old (and id (with-lock-held ((hub-lock hub))
+    (let ((old (and id (bt2:with-lock-held ((hub-lock hub))
                          (gethash id (hub-connections hub))))))
       (when old
         (disconnect old)))
-    (with-lock-held ((hub-lock hub))
+    (bt2:with-lock-held ((hub-lock hub))
       (let ((id (or id
                     (loop :for next := (hub-next-id hub)
                           :do (incf (hub-next-id hub))
@@ -242,9 +241,9 @@ implementation info."
     (handler-case
         (let ((info (client-call client
                                  (list (sym "slynk:connection-info")))))
-          (with-lock-held ((ide-lock ide))
+          (bt2:with-lock-held ((ide-lock ide))
             (setf (ide-client ide) client))
-          (with-lock-held ((hub-lock hub))
+          (bt2:with-lock-held ((hub-lock hub))
             (setf (gethash (ide-id ide) (hub-connections hub)) ide))
           (fire-hook (make-instance 'connect-event :ide ide))
           (let ((object (connection-info-object info)))
@@ -262,7 +261,7 @@ implementation info."
   "Handle ide/connections: describe the open connections, by id."
   (declare (ignore params))
   (let ((connections
-          (with-lock-held ((hub-lock hub))
+          (bt2:with-lock-held ((hub-lock hub))
             (loop :for ide :being :the :hash-values :of (hub-connections hub)
                   :collect ide))))
     (make-object
@@ -411,7 +410,7 @@ null when this slynk install has none."
   "Load slynk's mrepl contrib into the server of CLIENT unless it is
 there.  Slynk names it slynk/mrepl as an ASDF system and slynk-mrepl
 through its own loader, so both are tried."
-  (with-lock-held ((ide-load-lock ide))
+  (bt2:with-lock-held ((ide-load-lock ide))
     (unless (mrepl-loaded-p client)
       (dolist (module '("slynk/mrepl" "slynk-mrepl"))
         (require-module client module)
@@ -452,7 +451,7 @@ arguments of a slynk prompt: (PACKAGE NICKNAME LEVEL ENTRY CONDITION)."
 
 (defun repl-of (ide id)
   "Return the REPL of IDE with the client side ID, or NIL."
-  (with-lock-held ((ide-lock ide))
+  (bt2:with-lock-held ((ide-lock ide))
     (gethash id (ide-repls ide))))
 
 (defun note-repl-output (ide id text)
@@ -530,7 +529,7 @@ its id.  The first prompt arrives as a notification."
           (destructuring-bind (server-id thread-id)
               (client-call client
                            (list (sym "slynk-mrepl:create-mrepl") id))
-            (with-lock-held ((ide-lock ide))
+            (bt2:with-lock-held ((ide-lock ide))
               (setf (gethash id (ide-repls ide))
                     (make-repl server-id thread-id)))
             (make-object "replId" id))
@@ -565,7 +564,7 @@ hear of it when its evaluation has finished."
   (let* ((id (required-integer params "replId"))
          (repl (find-repl ide params))
          (client (require-client ide)))
-    (with-lock-held ((ide-lock ide))
+    (bt2:with-lock-held ((ide-lock ide))
       (remhash id (ide-repls ide)))
     (ignore-errors (channel-send client (repl-server-id repl) :teardown))
     (close-channel client id)

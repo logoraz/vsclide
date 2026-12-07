@@ -1,8 +1,6 @@
 (defpackage :clide/base/indentation
   (:use :cl)
-  (:import-from :bordeaux-threads-2
-                #:make-lock
-                #:with-lock-held)
+  (:local-nicknames (:bt2 :bordeaux-threads-2))
   (:import-from :clide/base/jsonrpc
                 #:make-object)
   (:import-from :clide/base/slynk-wire
@@ -49,7 +47,7 @@
 (defparameter *chunk-size* 200
   "The most rules one notification carries.")
 
-(defvar *load-lock* (make-lock :name "clide-indentation")
+(defvar *load-lock* (bt2:make-lock :name "clide-indentation")
   "Held while the contrib is loaded, so it is loaded once.")
 
 
@@ -116,7 +114,7 @@ CLIENT."
 is there, and return true when it is.  Slynk names it slynk/indentation
 as an ASDF system and slynk-indentation through its own loader, so both
 are tried."
-  (with-lock-held (*load-lock*)
+  (bt2:with-lock-held (*load-lock*)
     (unless (indentation-loaded-p client)
       (dolist (module '("slynk/indentation" "slynk-indentation"))
         (require-module client module)
