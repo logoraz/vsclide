@@ -6,7 +6,7 @@ the mighty power of the Lisp image via Slynk if you so choose.
 The goal is to bring the Emacs Sly experience to VS Code and
 to get up and started with minimal setup!
 
-> **Status:** early development, version 0.4.0 is now available
+> **Status:** early development, version 0.5.1 is now available
 > on the VS Code Extension Marketplace and the Open VSX Registry.
 
 <p align="center">

@@ -2,7 +2,7 @@
   "name": "vsclide",
   "displayName": ":VSCLIDE",
   "description": "A full-powered Common Lisp IDE for VS Code.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "logoraz",
   "license": "MIT",
   "repository": {

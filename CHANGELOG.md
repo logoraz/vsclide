@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-06)
+
+- Fix the version of the clide system and the README, which still read
+  0.4.0 in 0.5.0.
+
 ## 0.5.0 (2026-12-06)
 
 - Add paredit, structural editing for Lisp: slurp and barf, splice,
