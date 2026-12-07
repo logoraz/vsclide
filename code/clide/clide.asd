@@ -92,18 +92,18 @@
                  (:file "hooks")
                  (:file "indentation")
                  (:file "vscode")
-                 (:file "user"            :depends-on ("commands"
-                                                       "hooks"
-                                                       "indentation"
-                                                       "vscode"))
+                 (:file "user" :depends-on ("commands"
+                                            "hooks"
+                                            "indentation"
+                                            "vscode"))
                  (:file "template-commands" :depends-on ("commands"
                                                          "vscode"))
-                 (:file "config"          :depends-on ("user"
-                                                       "template-commands"))
-                 (:file "command-methods" :depends-on ("commands"
-                                                       "user"))
-                 (:file "hook-runner"     :depends-on ("hooks"
-                                                       "user"))))
+                 (:file "config"            :depends-on ("user"
+                                                         "template-commands"))
+                 (:file "command-methods"   :depends-on ("commands"
+                                                         "user"))
+                 (:file "hook-runner"       :depends-on ("hooks"
+                                                         "user"))))
    (:module "interface"
     :pathname "./"
     :depends-on ("base" "sexp" "reader" "scheme" "elisp" "extension")

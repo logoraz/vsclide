@@ -1,14 +1,14 @@
 # vsclide: Architecture
 
-A Common Lisp IDE for VS Code (`:VSCLIDE`). The user supplies the Lisp
-(SBCL currently); the extension changes none of the user's settings.
+A Common Lisp IDE for VS Code (`:VSCLIDE`). You bring the Lisp (SBCL
+for now); the extension changes none of your settings.
 
 ## Two parts
 
-- **clide** (`code/clide`, Common Lisp): a JSON-RPC server that speaks
-  slynk and reads Lisp text
-- **jekyl** (`code/jekyl`, TypeScript): the extension host; it spawns
-  clide and a slynk server, and drives the VS Code API
+| Part                 | Language    | Does                           |
+| -------------------- | ----------- | ------------------------------ |
+| clide (`code/clide`) | Common Lisp | JSON-RPC server; slynk, reader |
+| jekyl (`code/jekyl`) | TypeScript  | extension host; drives VS Code |
 
 ```
 VS Code <-> jekyl <-- JSON-RPC --> clide <-- slynk wire --> image
@@ -17,195 +17,164 @@ VS Code <-> jekyl <-- JSON-RPC --> clide <-- slynk wire --> image
 
 ## Layout
 
-```
-code/clide/   clide.asd, ocicl.csv; clide.lisp (main), startup.lisp,
-              parent.lisp, ide.lisp (ide methods), events.lisp
-  base/       the core: jsonrpc, slynk-wire, server, slynk-client, hub,
-              and one file each for debugger, inspector, stickers,
-              language, ...
-  sexp/       what every dialect shares: node, dialect, forms, tokens,
-              paredit, document
-  reader/     Common Lisp, a dialect: reader (eclector), lexicon, forms,
-              common-lisp
-  scheme/     Scheme (Guile and Guix too), a dialect: reader, lexicon,
-              forms, scheme
-  elisp/      Emacs Lisp, a dialect: reader, lexicon, forms, elisp
-  templates/  text for new files, made from the project: license,
-              context, template, common-lisp
-  extension/  the user's Lisp: user, config, commands, hooks,
-              indentation, vscode, template-commands
-  tests/      harness/, then base/, sexp/, reader/, scheme/, elisp/,
-              templates/ and extension/ to match
-code/jekyl/   extension.ts (main), ide.ts (the controller)
-  base/       the core: session, process, jsonrpc, debugger, inspector,
-              stickers, language, ...
-  reader/     the reader arm: forms, tokens, highlight, indent, paredit,
-              ...
-  extension/  the user's Lisp: config, commands, editor-calls
-  interface/  everything that touches the VS Code API
-  webview/    page scripts of the REPL and debugger
-  tests/      harness/, then base/, reader/ and extension/ to match
-data/syntax/  TextMate grammar, language configuration
-```
+clide, `code/clide`: `clide.asd`, `clide.lisp` (main), `startup`,
+`parent`, `ide` and `events` at the top.
 
-- clide: `base/` knows nothing of the arms; `sexp/`, `reader/`,
-  `scheme/`, `elisp/` and `extension/` sit on it, the dialects on `sexp/`, and
-  the files at the top wire everything together
-- jekyl: the same arms; `base/` knows nothing of them, and `ide.ts`
-  and `interface/` sit on all three
+| Directory    | Holds                                                      |
+| ------------ | ---------------------------------------------------------- |
+| `base/`      | the core: jsonrpc, slynk wire, server, hub, debugger, ...  |
+| `sexp/`      | what dialects share: node, dialect, forms, tokens, paredit |
+| `reader/`    | Common Lisp, a dialect (eclector)                          |
+| `scheme/`    | Scheme, Guile and Guix, a dialect                          |
+| `elisp/`     | Emacs Lisp, a dialect                                      |
+| `templates/` | text for files, made from the project                      |
+| `extension/` | the user's Lisp: config, commands, hooks, ...              |
+| `tests/`     | `harness/`, then one directory per arm above               |
+
+jekyl, `code/jekyl`: `extension.ts` (main) and `ide.ts` (controller).
+
+| Directory    | Holds                                                  |
+| ------------ | ------------------------------------------------------ |
+| `base/`      | the core: session, process, jsonrpc, debugger, ...     |
+| `reader/`    | forms, tokens, highlight, indent, paredit, page breaks |
+| `extension/` | the user's Lisp: config, commands, editor calls        |
+| `interface/` | everything that touches the VS Code API                |
+| `webview/`   | page scripts of the REPL and debugger                  |
+| `tests/`     | `harness/`, then one directory per arm above           |
+
+`data/syntax/` holds the TextMate grammars and language configurations.
+
+- `base/` knows nothing of the arms; the dialects sit on `sexp/`
 - No `src` directory; directories are named by role
 
 ## Runtime
 
-- jekyl spawns clide and a slynk server from the user's Lisp
+- jekyl spawns clide and a slynk server from your Lisp
 - Both listen on ephemeral loopback ports; running slynk servers
   (Nyxt's, say) can be attached to as well
 - One clide serves any number of slynk connections
-- Both processes exit on standard input EOF, so they end with the
-  extension however it ends
-- An installed extension runs `ocicl install` once per `ocicl.csv`
-- Slynk loads from the pinned install, with ocicl's download off, so
-  it is never installed into the user's folder
+- Both processes exit on standard input EOF
+- An installed extension runs `ocicl install` once per `ocicl.csv`;
+  slynk loads from that install, never into your folder
 
 ## Protocol
 
-- JSON-RPC 2.0 over a loopback socket, LSP-style `Content-Length`
-  framing, UTF-8
-- First message is `initialize` with a per-session token
-  (`CLIDE_TOKEN`); anything else is refused
-- Methods are plain functions registered by name
+JSON-RPC 2.0 over a loopback socket, LSP-style `Content-Length`
+framing, UTF-8. The first message is `initialize` with a per-session
+token (`CLIDE_TOKEN`); anything else is refused. Methods are plain
+functions registered by name.
 
-### `ide/*` (needs a slynk connection)
+| Group        | Image | Methods                                |
+| ------------ | ----- | -------------------------------------- |
+| `ide/*`      | yes   | connect, eval, compile, complete, ...  |
+| `document/*` | no    | symbols, tokens, paredit               |
+| `config/*`   | no    | problems, reload, project, indentation |
+| `commands/*` | no    | list, run                              |
+| `events/*`   | no    | saved                                  |
 
-- `connect`, `disconnect`, `connections`, `features`
-- `eval`, `compile`, `compileFile`
-- `complete`, `arglist`, `documentation`, `indentation`
-- `definitions`, `xref`
-- `repl/*`: one mREPL channel per REPL
-- `debug/*`, `inspect/*`: debugger and inspector
-- `stickers/*`: stickers and breakpoints
-- Notifications: `output`, `disconnected`, `repl/prompt`, and so on
+`ide/*` also has `repl/*`, `debug/*`, `inspect/*` and `stickers/*`, and
+notifications such as `output` and `disconnected`.
 
-### `document/*` (needs no image)
+`document/*` takes `{text, languageId?, features?}`:
 
-- `symbols {text, languageId?, features?}`: distinct symbols, kind and
-  count
-- `tokens {text, languageId?, features?}`: typed tokens, UTF-16 offsets
-- `paredit {text, languageId?, operation, start, end?}`: the edits of a
-  structural operation and the selection after them, UTF-16, or
-  `{ok: false, reason}`
-- `languageId` names the dialect, `commonlisp` when it is left out;
-  `scheme` and `emacs-lisp` are the others so far
+| Method    | Also takes                   | Returns                          |
+| --------- | ---------------------------- | -------------------------------- |
+| `symbols` |                              | distinct symbols, kind and count |
+| `tokens`  |                              | typed tokens, UTF-16 offsets     |
+| `paredit` | `operation`, `start`, `end?` | edits and selection, or a reason |
 
-### `config/*` (needs no image)
+`languageId` names the dialect: `commonlisp` (the default), `scheme` or
+`emacs-lisp`.
 
-- `problems`: `{path, exists, problems: [{message, line}]}`, what
-  loading the user's config found
-- `reload`: load the config, and the project's, again and return the same
-- `project {root}`: name the folder `root`, or none with null, as the
-  project; load its `.vsclide.lisp` and return the same; the reports
-  carry the project's own as `project`
-- `indentation`: `{rules: [{name, spec}]}`, the rules the user's config
-  sets with `define-indentation`, in the order of their names, with
-  `spec` in the format of `ide/indentation`
+`config/*` and `commands/*` serve the user's Lisp:
 
-### `commands/*` (needs no image)
-
-- `list`: `{commands: [{name, description}]}`, the commands the user's
-  config defines, in the order of their names
-- `run {name, connectionId?}`: `{message}`, the string the command
-  returned, else null; with no connection open it runs with none
+| Method               | Takes                   | Returns                             |
+| -------------------- | ----------------------- | ----------------------------------- |
+| `config/problems`    |                         | `{path, exists, problems}`          |
+| `config/reload`      |                         | the same, after loading again       |
+| `config/project`     | `root` or null          | the same; loads `.vsclide.lisp`     |
+| `config/indentation` |                         | `{rules: [{name, spec}]}`           |
+| `commands/list`      |                         | `{commands: [{name, description}]}` |
+| `commands/run`       | `name`, `connectionId?` | `{message}`, else null              |
+| `events/saved`       | `path`, `connectionId?` | fires the save hooks                |
 
 ### Requests clide makes of the editor
 
-Unlike the rest, these go from clide to jekyl, which answers them; they
-serve the functions of the user's config that talk to VS Code. A
-request waits for its reply (30 s, and 5 minutes for a question), and a
-question that is cancelled, or not answered in time, is NIL.
+These go from clide to jekyl, for the functions of the user's Lisp that
+talk to VS Code. A request waits 30 s for its reply, and a question 5
+minutes; a question cancelled or not answered in time is NIL.
 
-- `ui/message {text, level}`: info, warning or error; not waited for
-- `ui/input {prompt, default}`: a string, else null
-- `ui/choice {prompt, items}`: the index of the item, else null
-- `ui/confirm {text}`: true only for yes
-- `editor/state {field}`: `path`, `selection` or `text` of the active
-  editor; null when none is open
-- `editor/insert`, `editor/replaceSelection`, `editor/replaceAll`
-  `{text}`: change the active editor in one undoable step; fail when
-  none is open
-
-### `events/*` (needs no image)
-
-- `saved {path, connectionId?}`: the editor saved the file; fires the
-  save hooks, with the connection if it is open
+| Request                   | Takes               | Answer                        |
+| ------------------------- | ------------------- | ----------------------------- |
+| `ui/message`              | `text`, `level`     | none; not waited for          |
+| `ui/input`                | `prompt`, `default` | a string, else null           |
+| `ui/choice`               | `prompt`, `items`   | the index, else null          |
+| `ui/confirm`              | `text`              | true only for yes             |
+| `editor/state`            | `field`             | `path`, `selection` or `text` |
+| `editor/insert`           | `text`              | one undoable step             |
+| `editor/replaceSelection` | `text`              | the same                      |
+| `editor/replaceAll`       | `text`              | the same                      |
 
 ## Arms
 
 Three sources of knowledge about the code, in order of precedence:
 
-- **slynk**: the running image knows what symbols are
-- **eclector**: `reader/reader.lisp` reads the text, tolerant of broken
-  input; `sexp/tokens.lisp` walks it for scope and roles;
-  `sexp/paredit.lisp` works out structural edits
-- **static**: the TextMate grammar and TypeScript scanners; works
-  before anything runs
+| Source            | Knows                                  | When                 |
+| ----------------- | -------------------------------------- | -------------------- |
+| slynk             | what symbols are, from the image       | connected            |
+| eclector and sexp | scope and roles, from the text         | from activation      |
+| static            | TextMate grammars, TypeScript scanners | before anything runs |
 
-Rules:
-
-- Slynk beats eclector beats the static fallback
-- clide starts when the extension activates, so reader colors and
-  document completion are there from the start
+- Slynk beats the reader beats the static fallback
 - Knowledge of forms is data: `reader/forms.lisp` maps a form's name to
-  its role and shape; the walker knows no names, so supporting a
-  library is one `define-forms` line
+  its role and shape, so supporting a library is one `define-forms` line
 - A dialect is a class in `sexp/dialect.lisp`; what it spells its own
   way is a method on it, and a request names it by `languageId`
 
 ## jekyl
 
 - `ide.ts` is the controller; `interface/` adapts it to VS Code
-- Features come from the REPL (mREPL, split panes), completion,
-  definitions and references, compiler notes, signature help,
-  stickers, debugger and inspector, indentation, highlighting
-- Two key sets (VS Code and Emacs) selected by a context key
+- Features: REPL (mREPL, split panes), completion, definitions and
+  references, compiler notes, signature help, stickers, debugger,
+  inspector, indentation, highlighting, paredit, templates
+- Two key sets (VS Code and Emacs), chosen by a context key
 - esbuild bundles into `out/`; `tsc` only type-checks; tests run with
   `node --test`
 
 ## Extensibility
 
-Your own Lisp, run inside the IDE, as in Emacs and SLY. Shipped in 0.4.0.
+Your own Lisp, run inside the IDE, as in Emacs and SLY. Shipped in 0.4.0;
+templates in 0.5.0.
 
 - **Config:** `~/.config/vsclide/config.lisp` (`XDG_CONFIG_HOME`, or
-  `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` overrides), loaded by
-  clide at startup in the `clide-user` package
+  `%APPDATA%\vsclide` on Windows; `CLIDE_CONFIG` overrides), loaded at
+  startup in the `clide-user` package
 - **Project:** a `.vsclide.lisp` in the workspace folder loads after it,
-  only in a trusted workspace, as it is code from whatever was opened
+  in a trusted workspace only
 - **Safe:** each form runs alone; a failure is a problem in VS Code,
   never a crash; `VSCLIDE: Reload Config` loads both again
-- **Data, not evaluation:** each macro expands to a table entry, so the
-  reader arm evaluates nothing
+- **Data, not evaluation:** each macro expands to a table entry
 
-| Macro | Does |
-| --- | --- |
-| `define-forms` | teach the highlighter your macros |
-| `define-indentation` | indent calls to an operator your way |
-| `define-command` | a `run-command` method; listed in "VSCLIDE: Run Command" |
-| `define-hook` | run on connect, disconnect, save or eval |
-| `define-template` | text for a new file; listed as `template-NAME` in the picker |
+| Macro                | Does                                       |
+| -------------------- | ------------------------------------------ |
+| `define-forms`       | teach the highlighter your macros          |
+| `define-indentation` | indent calls to an operator your way       |
+| `define-command`     | listed in "VSCLIDE: Run Command"           |
+| `define-hook`        | run on connect, disconnect, save or eval   |
+| `define-template`    | text for a file, listed as `template-NAME` |
 
 - **Commands:** CLOS; `:before`, `:after` and `:around` methods work
 - **Hooks:** events are classes, so a hook on `event` hears them all;
-  each hook fails alone
-- **Indentation:** user rules beat the image's, which beat jekyl's table;
-  no connection needed
+  each fails alone
+- **Indentation:** your rules beat the image's, which beat jekyl's
+  table; no connection needed
 - **The editor:** `show-message`, `ask-input`, `ask-choice`,
   `ask-confirm`, `editor-file`, `editor-selection`, `editor-text`,
-  `insert-text`, `replace-selection`, `replace-text`; one undo step per
-  edit; commands and hooks alike
-- **How:** clide sends requests to jekyl (`ui/*`, `editor/*`) and waits
-  for the reply; prompts time out to NIL after 5 minutes
+  `insert-text`, `replace-selection`, `replace-text`
+- **Templates:** a function of a context (file, system, package name,
+  license, author, year) that returns text; `expand-template` composes
 
-Where: `extension/` holds the macros and tables and serves them
-(`user`, `config`, `commands`, `hooks`, `indentation`, `vscode`);
+Where: `extension/` and `templates/` hold the macros and serve them;
 `events.lisp` fires the save hook; jekyl has `interface/config.ts`,
 `user-commands.ts`, `editor-events.ts` and `editor-calls.ts`.
 
@@ -213,6 +182,6 @@ Planned: porting clide to egcl, before 1.0.
 
 ## Packaging
 
-- Linux & Windows only, for now
-- `npm run package` builds a VSIX with `vsce`; it carries
-  `ocicl.csv`, not the dependencies
+- Linux and Windows only, for now
+- `npm run package` builds a VSIX with `vsce`; it carries `ocicl.csv`,
+  not the dependencies

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.5.0 (2026-12-06)
+
+- Add paredit, structural editing for Lisp: slurp and barf, splice,
+  raise, wrap, kill, join, split, transpose and moves by form, with
+  Backspace and Delete that keep brackets paired. clide's reader works
+  out the edits, and the basics work in the editor alone.
+- Read Scheme: Guile and Guix too, with gexps (`#~`, `#$`, `#$@`),
+  `[ ]` lists, `#;` datum comments, nested `#| |#` and `#:keywords`.
+  Definitions, binders, `define-module`, `define-record-type` and
+  `define-method` are colored as the Common Lisp ones are.
+- Read Emacs Lisp: `?a` and `?\C-a` characters, `[ ]` vectors, `#s( )`
+  records, `defun` and `cl-defstruct` definitions, `condition-case`
+  variables and `pcase` patterns.
+- Color and edit `.scm`, `.ss`, `.sld`, `.sps` and `.el` files in the
+  editor from clide's reader, with paredit; they need no Lisp image.
+- Add templates for Common Lisp files, in the "VSCLIDE: Run Command"
+  picker as `template-NAME`: a package with keyword or uninterned names,
+  a license header read from the project's license (the `:license` of
+  its `.asd`, else its LICENSE file), both together, and a `defsystem`.
+  `define-template` in the config adds a template or replaces one.
+- Show the page breaks of Lisp files, a line that begins with a form
+  feed, as a line across the editor and a ␌; the `vsclide.pageBreaks`
+  setting turns them off.
+- Add Common Lisp, Scheme and Emacs Lisp files to the New File list, on
+  the Welcome screen and in the File menu.
+- Fix keyword package names, such as `:cl-user`, losing their color.
+- Group the source into arms: clide into `base`, `sexp`, `reader`,
+  `scheme`, `elisp` and `extension`, and jekyl into `base`, `reader`
+  and `extension`, with the tests to match. The dialects share the
+  walker, forms and paredit of `sexp`, and the `languageId` of the
+  `document/*` requests names the dialect.
+
 ## 0.4.0 (2026-12-05)
 
 - Load a project's `.vsclide.lisp` after the user config, in trusted

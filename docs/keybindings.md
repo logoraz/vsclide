@@ -70,32 +70,32 @@ would leave the text unbalanced is refused, and the status bar says why.
 With a selection or several cursors, Backspace and Delete are the
 editor's own.
 
-| Command                  | VS Code               | Emacs        |
-| ------------------------ | --------------------- | ------------ |
-| Forward sexp             | `Ctrl+Alt+P F`        | `C-M-f`      |
-| Backward sexp            | `Ctrl+Alt+P B`        | `C-M-b`      |
-| Forward up               | `Ctrl+Alt+P N`        | `C-M-n`      |
-| Backward up              | `Ctrl+Alt+P U`        | `C-M-u`      |
-| Forward down             | `Ctrl+Alt+P D`        | `C-M-d`      |
-| Backward down            | `Ctrl+Alt+P P`        | `C-M-p`      |
-| Expand selection         | `Ctrl+Alt+P E`        | `C-M-SPC`    |
-| Slurp forward            | `Ctrl+Alt+P Right`    | `C-)` or `C-Right` |
-| Barf forward             | `Ctrl+Alt+P Left`     | `C-}` or `C-Left` |
-| Slurp backward           | `Ctrl+Alt+P Shift+Left`  | `C-(` or `C-M-Left` |
+| Command                  | VS Code                  | Emacs                |
+| ------------------------ | ------------------------ | -------------------- |
+| Forward sexp             | `Ctrl+Alt+P F`           | `C-M-f`              |
+| Backward sexp            | `Ctrl+Alt+P B`           | `C-M-b`              |
+| Forward up               | `Ctrl+Alt+P N`           | `C-M-n`              |
+| Backward up              | `Ctrl+Alt+P U`           | `C-M-u`              |
+| Forward down             | `Ctrl+Alt+P D`           | `C-M-d`              |
+| Backward down            | `Ctrl+Alt+P P`           | `C-M-p`              |
+| Expand selection         | `Ctrl+Alt+P E`           | `C-M-SPC`            |
+| Slurp forward            | `Ctrl+Alt+P Right`       | `C-)` or `C-Right`   |
+| Barf forward             | `Ctrl+Alt+P Left`        | `C-}` or `C-Left`    |
+| Slurp backward           | `Ctrl+Alt+P Shift+Left`  | `C-(` or `C-M-Left`  |
 | Barf backward            | `Ctrl+Alt+P Shift+Right` | `C-{` or `C-M-Right` |
-| Splice                   | `Ctrl+Alt+P S`        | `M-s`        |
-| Splice, kill backward    | `Ctrl+Alt+P Up`       | `M-Up`       |
-| Splice, kill forward     | `Ctrl+Alt+P Down`     | `M-Down`     |
-| Raise                    | `Ctrl+Alt+P R`        | `M-r`        |
-| Wrap round               | `Ctrl+Alt+P (`        | `M-(`        |
-| Wrap square              | `Ctrl+Alt+P [`        | `M-[`        |
-| Kill sexp                | `Ctrl+Alt+P K`        | `C-M-k`      |
-| Backward kill sexp       | `Ctrl+Alt+P Backspace`| `C-M-Backspace` |
-| Kill line                | `Ctrl+Alt+P L`        | `C-k`        |
-| Join                     | `Ctrl+Alt+P J`        | `M-J`        |
-| Split                    | `Ctrl+Alt+P X`        | `M-S`        |
-| Transpose                | `Ctrl+Alt+P T`        | `C-M-t`      |
-| Delete backward, forward | `Backspace`, `Delete` | same         |
+| Splice                   | `Ctrl+Alt+P S`           | `M-s`                |
+| Splice, kill backward    | `Ctrl+Alt+P Up`          | `M-Up`               |
+| Splice, kill forward     | `Ctrl+Alt+P Down`        | `M-Down`             |
+| Raise                    | `Ctrl+Alt+P R`           | `M-r`                |
+| Wrap round               | `Ctrl+Alt+P (`           | `M-(`                |
+| Wrap square              | `Ctrl+Alt+P [`           | `M-[`                |
+| Kill sexp                | `Ctrl+Alt+P K`           | `C-M-k`              |
+| Backward kill sexp       | `Ctrl+Alt+P Backspace`   | `C-M-Backspace`      |
+| Kill line                | `Ctrl+Alt+P L`           | `C-k`                |
+| Join                     | `Ctrl+Alt+P J`           | `M-J`                |
+| Split                    | `Ctrl+Alt+P X`           | `M-S`                |
+| Transpose                | `Ctrl+Alt+P T`           | `C-M-t`              |
+| Delete backward, forward | `Backspace`, `Delete`    | same                 |
 
 In the Emacs set, `C-k` kills to the end of the form in Lisp files, as
 paredit does, and `M-Up` and `M-Down` replace Move Line.
