@@ -162,6 +162,10 @@ class Calculation {
     const sameLine = (a: Item, b: Item): boolean =>
       lineStartOf(text, a.start) === lineStartOf(text, b.start);
     if (text[head.start] === "(") return column(head);
+    // A string, character or quoted form is data, not an operator.
+    if (!head.feature && operatorName(text, head) === undefined) {
+      if (sameLine(head, last)) return column(head);
+    }
     if (sameLine(head, last)) {
       return items.length === 1 ? column(head) : column(items[1]);
     }

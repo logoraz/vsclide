@@ -349,6 +349,29 @@ test("keyword pairs of a system line up and nest", () => {
                (:file "z")))`);
 });
 
+test("a list of strings lines up under its first string", () => {
+  stable(`(foo ("a" "b"
+      "c"
+      "d"))`);
+  stable(`(:file "window" :depends-on ("style" "icons"
+                             "history-view"
+                             "basket-view"))`);
+});
+
+test("a list of characters or quoted forms lines up under the first", () => {
+  stable(`(foo (#\\a #\\b
+      #\\c))`);
+  stable(`(foo ('x 'y
+      'z))`);
+});
+
+test("a list headed by a symbol or number still takes arguments", () => {
+  stable(`(foo (bar 1
+          2))`);
+  stable(`(foo (1 2
+        3))`);
+});
+
 test("the rules of the user's config win over the Lisp and the table", () => {
   const rules = new IndentRules();
   rules.update(toLiveRules([{ name: "with-widget", spec: 1, packages: [] }]));
