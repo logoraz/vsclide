@@ -6,7 +6,7 @@ the mighty power of the Lisp image via Slynk if you so choose.
 The goal is to bring the Emacs Sly experience to VS Code and
 to get up and started with minimal setup!
 
-> **Status:** early development, version 0.5.1 is now available
+> **Status:** early development, version 0.5.2 is now available
 > on the VS Code Extension Marketplace and the Open VSX Registry.
 
 <p align="center">
@@ -183,7 +183,7 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   | `repl.*`               | opening on connect, Sylvester's art, package sync    |
   | `completion.*`         | source (`slynk` or `document`), limit, documentation |
   | `highlighting.*`       | the reader's colors, loaded macros, `#+`/`#-` forms  |
-  | `pageBreaks`           | page breaks (form feeds): a line and ␌              |
+  | `pageBreaks`           | page breaks (form feeds): a line and ␌               |
   | `definitions.enabled`  | go to definition                                     |
   | `references.*`         | find all references, and which kinds it searches     |
   | `diagnostics.*`        | compiler notes in the editor                         |

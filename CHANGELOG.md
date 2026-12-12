@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 (2026-12-12)
+
+- Fix indentation of lists of strings, characters and quoted forms: the
+  lines align under the first item, as in Emacs.
+- Refactor clide to nickname `bordeaux-threads-2` as `bt2` in its
+  packages, in place of importing its symbols. No behavior changes.
+- Move the repository to Codeberg, with a mirror on GitHub; the package
+  links to Codeberg.
+
 ## 0.5.1 (2026-12-06)
 
 - Fix the version of the clide system and the README, which still read

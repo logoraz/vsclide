@@ -18,22 +18,16 @@
                  (:file "slynk-wire")
                  (:file "server"       :depends-on ("jsonrpc"))
                  (:file "slynk-client" :depends-on ("slynk-wire"))
-                 (:file "hub"          :depends-on ("jsonrpc"
-                                                    "slynk-wire"
-                                                    "slynk-client"
-                                                    "server"))
+                 (:file "hub"          :depends-on ("jsonrpc" "slynk-wire"
+                                                    "slynk-client" "server"))
                  (:file "location"     :depends-on ("hub"))
-                 (:file "compiler"     :depends-on ("hub"
-                                                    "location"))
+                 (:file "compiler"     :depends-on ("hub" "location"))
                  (:file "inspector"    :depends-on ("hub"))
-                 (:file "stickers"     :depends-on ("hub"
-                                                    "compiler"
+                 (:file "stickers"     :depends-on ("hub" "compiler"
                                                     "inspector"))
-                 (:file "debugger"     :depends-on ("hub"
-                                                    "location"
+                 (:file "debugger"     :depends-on ("hub" "location"
                                                     "stickers"))
-                 (:file "language"     :depends-on ("hub"
-                                                    "location"))
+                 (:file "language"     :depends-on ("hub" "location"))
                  (:file "indentation"  :depends-on ("hub"))))
    (:module "sexp"
     :pathname "sexp"
@@ -41,23 +35,17 @@
     :components ((:file "node")
                  (:file "dialect")
                  (:file "forms")
-                 (:file "tokens"   :depends-on ("node"
-                                                "dialect"
-                                                "forms"))
-                 (:file "paredit"  :depends-on ("node"
-                                                "dialect"))
-                 (:file "document" :depends-on ("node"
-                                                "dialect"
-                                                "tokens"
-                                                "paredit"))))
+                 (:file "tokens"   :depends-on ("node" "dialect" "forms"))
+                 (:file "paredit"  :depends-on ("node" "dialect"))
+                 (:file "document" :depends-on ("node" "dialect"
+                                                "tokens" "paredit"))))
    (:module "reader"
     :pathname "reader"
     :depends-on ("base" "sexp")
     :components ((:file "reader")
                  (:file "lexicon")
                  (:file "forms"       :depends-on ("lexicon"))
-                 (:file "common-lisp" :depends-on ("reader"
-                                                   "lexicon"
+                 (:file "common-lisp" :depends-on ("reader" "lexicon"
                                                    "forms"))))
    (:module "scheme"
     :pathname "scheme"
@@ -65,8 +53,7 @@
     :components ((:file "reader")
                  (:file "lexicon")
                  (:file "forms")
-                 (:file "scheme" :depends-on ("reader"
-                                              "lexicon"
+                 (:file "scheme" :depends-on ("reader" "lexicon"
                                               "forms"))))
    (:module "elisp"
     :pathname "elisp"
@@ -74,8 +61,7 @@
     :components ((:file "reader")
                  (:file "lexicon")
                  (:file "forms")
-                 (:file "elisp" :depends-on ("reader"
-                                             "lexicon"
+                 (:file "elisp" :depends-on ("reader" "lexicon"
                                              "forms"))))
    (:module "templates"
     :pathname "templates"
@@ -92,18 +78,13 @@
                  (:file "hooks")
                  (:file "indentation")
                  (:file "vscode")
-                 (:file "user" :depends-on ("commands"
-                                            "hooks"
-                                            "indentation"
-                                            "vscode"))
-                 (:file "template-commands" :depends-on ("commands"
-                                                         "vscode"))
-                 (:file "config"            :depends-on ("user"
+                 (:file "user" :depends-on ("commands" "hooks"
+                                            "indentation" "vscode"))
+                 (:file "template-commands" :depends-on ("commands" "vscode"))
+                 (:file "config"            :depends-on ("user" 
                                                          "template-commands"))
-                 (:file "command-methods"   :depends-on ("commands"
-                                                         "user"))
-                 (:file "hook-runner"       :depends-on ("hooks"
-                                                         "user"))))
+                 (:file "command-methods"   :depends-on ("commands" "user"))
+                 (:file "hook-runner"       :depends-on ("hooks" "user"))))
    (:module "interface"
     :pathname "./"
     :depends-on ("base" "sexp" "reader" "scheme" "elisp" "extension")
@@ -111,10 +92,8 @@
                  (:file "startup")
                  (:file "ide")
                  (:file "events")
-                 (:file "clide" :depends-on ("parent"
-                                             "startup"
-                                             "ide"
-                                             "events")))))
+                 (:file "clide" :depends-on ("parent" "startup"
+                                             "ide" "events")))))
   :in-order-to ((test-op (test-op "clide/tests")))
   :build-operation "program-op"
   :build-pathname "../../out/clide"

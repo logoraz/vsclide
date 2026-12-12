@@ -2,12 +2,16 @@
   "name": "vsclide",
   "displayName": ":VSCLIDE",
   "description": "A full-powered Common Lisp IDE for VS Code.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "publisher": "logoraz",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/logoraz/vsclide.git"
+    "url": "https://codeberg.org/logoraz/vsclide.git"
+  },
+  "homepage": "https://codeberg.org/logoraz/vsclide",
+  "bugs": {
+    "url": "https://codeberg.org/logoraz/vsclide/issues"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -1806,7 +1810,7 @@
     "watch": "node esbuild.js --watch",
     "bundle": "npm run check-types && node esbuild.js --production",
     "vscode:prepublish": "npm run bundle",
-    "package": "vsce package",
+    "package": "vsce package --baseContentUrl https://codeberg.org/logoraz/vsclide/src/branch/main --baseImagesUrl https://codeberg.org/logoraz/vsclide/raw/branch/main",
     "test": "node esbuild.js --tests && node --test out/tests/*.test.js"
   },
   "devDependencies": {
