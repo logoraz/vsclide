@@ -59,6 +59,20 @@ opens it otherwise.
 `Ctrl+Alt+I` is also bound by Awesome Emacs Keymap to the same command,
 so there is no conflict.
 
+## Comments
+
+`Toggle Comment` comments or uncomments the lines of the selections in
+Common Lisp, Scheme and Emacs Lisp files with `;;`. A cursor ends at the
+start of its line; after a block of lines, at the end of the last one.
+
+| Command        | VS Code  | Emacs |
+| -------------- | -------- | ----- |
+| Toggle comment | `Ctrl+/` | `C-;` |
+
+Awesome Emacs Keymap wins over an extension's bindings for the same key,
+and so does your own `keybindings.json`. If `C-;` is bound there, point
+it at `vsclide.toggleComment`.
+
 ## Paredit
 
 Structural editing in Common Lisp files. clide's reader works out each

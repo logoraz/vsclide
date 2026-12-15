@@ -351,6 +351,10 @@
       {
         "command": "vsclide.stickerInspect",
         "title": "VSCLIDE: Inspect Sticker Recording"
+      },
+      {
+        "command": "vsclide.toggleComment",
+        "title": "VSCLIDE: Toggle Comment"
       }
     ],
     "configuration": {
@@ -987,6 +991,16 @@
         "command": "vsclide.debugStepOut",
         "key": "ctrl+c ctrl+d o",
         "when": "vsclide.debugging && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.toggleComment",
+        "key": "ctrl+/",
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.toggleComment",
+        "key": "ctrl+;",
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       }
     ],
     "menus": {

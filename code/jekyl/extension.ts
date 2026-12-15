@@ -9,6 +9,7 @@ import {
 import { findSlynk, installDependencies, needsInstall } from "./base/setup";
 import { Session } from "./base/session";
 import { registerCommands } from "./interface/commands";
+import { Comments } from "./interface/comment";
 import { CompletionProvider } from "./interface/completion";
 import { ConfigProblems } from "./interface/config";
 import { UserCommands } from "./interface/user-commands";
@@ -173,6 +174,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ...paredit.register(),
     ...highlighting.register(),
     ...new PageBreaks().register(),
+    ...new Comments().register(),
     vscode.languages.registerDocumentSemanticTokensProvider(
       DIALECTS,
       highlighting,
