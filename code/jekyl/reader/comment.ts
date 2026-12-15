@@ -5,24 +5,24 @@ export interface Extent {
   endCharacter: number;
 }
 
-/** Where the cursor goes: the start or, with END, the end of LINE. */
-export interface Landing {
-  line: number;
-  end: boolean;
+/**
+ * Return the last line that commenting or uncommenting the selection
+ * EXTENT changes, which is where the cursor goes, at the start of it.
+ * A selection that ends in column 0 leaves its last line out, as the
+ * editor's comment command does.
+ */
+export function lastLine(extent: Extent): number {
+  const { startLine, endLine, endCharacter } = extent;
+  return endLine > startLine && endCharacter === 0 ? endLine - 1 : endLine;
 }
 
 /**
- * Return where the cursor goes once the lines of EXTENT have been
- * commented or uncommented. For one line, or for none selected, it is
- * the start of the line. For a block of lines it is the end of the last
- * of them. A selection that ends in column 0 leaves its last line out,
- * as the editor's comment command does.
+ * Return the offset the cursor goes to once a selection that ended at
+ * END, in BEFORE, has had its block comment toggled, AFTER being the text
+ * then. What the toggle inserts or removes lies before or at END, so the
+ * end of the selection moves by the change in length: after the closing
+ * delimiter when commenting, and after the content when uncommenting.
  */
-export function landing(extent: Extent): Landing {
-  const { startLine, endLine, endCharacter } = extent;
-  const last =
-    endLine > startLine && endCharacter === 0 ? endLine - 1 : endLine;
-  return last > startLine
-    ? { line: last, end: true }
-    : { line: startLine, end: false };
+export function blockEnd(end: number, before: string, after: string): number {
+  return end + after.length - before.length;
 }

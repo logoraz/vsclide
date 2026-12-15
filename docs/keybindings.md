@@ -62,16 +62,20 @@ so there is no conflict.
 ## Comments
 
 `Toggle Comment` comments or uncomments the lines of the selections in
-Common Lisp, Scheme and Emacs Lisp files with `;;`. A cursor ends at the
-start of its line; after a block of lines, at the end of the last one.
+Common Lisp, Scheme and Emacs Lisp files with `;;`. The cursor ends at
+the start of the last line changed.
+`Toggle Block Comment` wraps the selection in `#|...|#`, or unwraps it,
+and leaves the cursor after the closing `|#`.
 
-| Command        | VS Code  | Emacs |
-| -------------- | -------- | ----- |
-| Toggle comment | `Ctrl+/` | `C-;` |
+| Command              | VS Code       | Emacs |
+| -------------------- | ------------- | ----- |
+| Toggle comment       | `Ctrl+/`      | `C-;` |
+| Toggle block comment | `Shift+Alt+A` | `M-;` |
 
 Awesome Emacs Keymap wins over an extension's bindings for the same key,
-and so does your own `keybindings.json`. If `C-;` is bound there, point
-it at `vsclide.toggleComment`.
+and so does your own `keybindings.json`. For `C-;` and `M-;` to run
+these, bind them there to `vsclide.toggleComment` and
+`vsclide.toggleBlockComment`.
 
 ## Paredit
 

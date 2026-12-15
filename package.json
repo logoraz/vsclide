@@ -355,6 +355,10 @@
       {
         "command": "vsclide.toggleComment",
         "title": "VSCLIDE: Toggle Comment"
+      },
+      {
+        "command": "vsclide.toggleBlockComment",
+        "title": "VSCLIDE: Toggle Block Comment"
       }
     ],
     "configuration": {
@@ -1000,6 +1004,16 @@
       {
         "command": "vsclide.toggleComment",
         "key": "ctrl+;",
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.toggleBlockComment",
+        "key": "shift+alt+a",
+        "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.toggleBlockComment",
+        "key": "alt+;",
         "when": "editorTextFocus && editorLangId =~ /^(commonlisp|scheme|emacs-lisp)$/ && !editorReadonly && vsclide.activeKeymap == 'emacs'"
       }
     ],
