@@ -26,6 +26,8 @@
                 #:register-compiler-methods)
   (:import-from :clide/base/macrostep
                 #:register-macrostep-methods)
+  (:import-from :clide/base/system
+                #:register-system-methods)
   (:import-from :clide/base/stickers
                 #:register-sticker-methods)
   (:export #:with-deadline
@@ -271,6 +273,7 @@ then close the connections made and stop the clide server."
       (register-language-methods hub)
       (register-compiler-methods hub)
       (register-macrostep-methods hub)
+      (register-system-methods hub)
       (register-sticker-methods hub)
       (let* ((socket (socket-connect "127.0.0.1" (start-server server)
                                      :element-type '(unsigned-byte 8)))

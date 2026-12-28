@@ -90,6 +90,13 @@ export interface MacroexpandResult {
   error: string | null;
 }
 
+/** The outcome of loading an ASDF system. */
+export interface LoadSystemResult {
+  ok: boolean;
+  /** True when a debugger the load entered was left by an abort. */
+  aborted: boolean;
+}
+
 /**
  * Where a connection came from: a Lisp VSCLIDE started and stops, or a
  * running slynk it attached to and only disconnects.
@@ -301,6 +308,21 @@ export class Connection {
     return this.request<MacroexpandResult>("ide/macroexpand", {
       code,
       package: packageName,
+    });
+  }
+
+  /**
+   * Load the ASDF system SYSTEM, after its definition file FILE when
+   * given. An error while loading enters the debugger, and the promise
+   * resolves when the debugger is left.
+   */
+  async loadSystem(
+    system: string,
+    file?: string,
+  ): Promise<LoadSystemResult> {
+    return this.request<LoadSystemResult>("ide/loadSystem", {
+      system,
+      file,
     });
   }
 
@@ -1316,6 +1338,18 @@ export class Ide {
     return (active ? active.xref(...args) : []) as Awaited<
       ReturnType<Connection["xref"]>
     >;
+  }
+
+  /**
+   * Run loadSystem on the active connection, starting the Lisp
+   * if none.
+   */
+  async loadSystem(
+    ...args: Parameters<Connection["loadSystem"]>
+  ): ReturnType<Connection["loadSystem"]> {
+    return this.loading(await this.connect(), (connection) =>
+      connection.loadSystem(...args),
+    );
   }
 
   /**

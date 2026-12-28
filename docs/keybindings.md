@@ -37,6 +37,12 @@ files (as Calva does in Clojure).
 | ---------------------- | ------------------ | --------- |
 | Compile top-level form | `Ctrl+Alt+C C`     | `C-c C-c` |
 | Compile and load file  | `Ctrl+Alt+C Enter` | `C-c C-k` |
+| Load ASDF system       | `Ctrl+Alt+C L`     | `C-c C-l` |
+
+`Load ASDF System` offers the systems the `.asd` files of the workspace
+define, and loads the one picked after saving the Lisp files that
+changed. With `vsclide.loadSystem.select` set to `root` it loads the
+system of the `.asd` file at the workspace root without asking.
 
 ## REPL and inspector
 

@@ -18,6 +18,8 @@
                 #:register-compiler-methods)
   (:import-from :clide/base/macrostep
                 #:register-macrostep-methods)
+  (:import-from :clide/base/system
+                #:register-system-methods)
   (:import-from :clide/base/stickers
                 #:register-sticker-methods)
   (:import-from :clide/base/indentation
@@ -62,6 +64,7 @@ things."
     (register-language-methods ide)
     (register-compiler-methods ide)
     (register-macrostep-methods ide)
+    (register-system-methods ide)
     (register-sticker-methods ide)
     (register-indentation-methods ide)
     (register-user-indentation-methods ide)

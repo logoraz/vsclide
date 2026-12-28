@@ -186,6 +186,7 @@ first evaluation starts Lisp, or run `VSCLIDE: Connect`.
   | `pageBreaks`           | page breaks (form feeds): a line and ␌               |
   | `definitions.enabled`  | go to definition                                     |
   | `references.*`         | find all references, and which kinds it searches     |
+  | `loadSystem.select`    | which ASDF system to load: `ask` or `root`           |
   | `diagnostics.*`        | compiler notes in the editor                         |
   | `signatureHelp.*`      | the lambda list popup                                |
   | `stickers.autoRefresh` | fetching recordings after code runs                  |

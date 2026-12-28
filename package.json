@@ -293,6 +293,10 @@
         "title": "VSCLIDE: Inspect Expression"
       },
       {
+        "command": "vsclide.loadSystem",
+        "title": "VSCLIDE: Load ASDF System"
+      },
+      {
         "command": "vsclide.macrostep",
         "title": "VSCLIDE: Expand Macro"
       },
@@ -438,6 +442,19 @@
           "default": true,
           "description": "Go to definition (F12, Ctrl+click) from what the Lisp has loaded."
         },
+        "vsclide.loadSystem.select": {
+          "type": "string",
+          "default": "ask",
+          "enum": [
+            "ask",
+            "root"
+          ],
+          "enumDescriptions": [
+            "Offer the systems of the workspace's .asd files to pick from.",
+            "Load the system of the .asd file at the workspace root without asking; ask when that leaves a choice."
+          ],
+          "description": "How Load ASDF System chooses the system to load."
+        },
         "vsclide.references.enabled": {
           "type": "boolean",
           "default": true,
@@ -582,6 +599,11 @@
       {
         "command": "vsclide.compileFile",
         "key": "ctrl+alt+c enter",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.loadSystem",
+        "key": "ctrl+alt+c l",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
       },
       {
@@ -802,6 +824,11 @@
       {
         "command": "vsclide.compileFile",
         "key": "ctrl+c ctrl+k",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.loadSystem",
+        "key": "ctrl+c ctrl+l",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
       },
       {
