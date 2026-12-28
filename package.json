@@ -293,6 +293,18 @@
         "title": "VSCLIDE: Inspect Expression"
       },
       {
+        "command": "vsclide.compileTopLevelFormDebug",
+        "title": "VSCLIDE: Compile Top-Level Form (High Debug)"
+      },
+      {
+        "command": "vsclide.compileFileDebug",
+        "title": "VSCLIDE: Compile and Load File (High Debug)"
+      },
+      {
+        "command": "vsclide.interrupt",
+        "title": "VSCLIDE: Interrupt Evaluation"
+      },
+      {
         "command": "vsclide.loadSystem",
         "title": "VSCLIDE: Load ASDF System"
       },
@@ -607,6 +619,21 @@
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
       },
       {
+        "command": "vsclide.compileTopLevelFormDebug",
+        "key": "ctrl+alt+c shift+c",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.compileFileDebug",
+        "key": "ctrl+alt+c shift+enter",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.interrupt",
+        "key": "ctrl+alt+c x",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
+      },
+      {
         "command": "vsclide.openRepl",
         "key": "ctrl+alt+c r",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
@@ -829,6 +856,21 @@
       {
         "command": "vsclide.loadSystem",
         "key": "ctrl+c ctrl+l",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.compileTopLevelFormDebug",
+        "key": "ctrl+c shift+c",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.compileFileDebug",
+        "key": "ctrl+c shift+k",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.interrupt",
+        "key": "ctrl+c ctrl+b",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
       },
       {

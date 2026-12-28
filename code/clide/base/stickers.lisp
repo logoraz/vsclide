@@ -29,6 +29,7 @@
   (:import-from :clide/base/compiler
                 #:result-object
                 #:position-form
+                #:policy-form
                 #:*unsaved-buffer*)
   (:export #:register-sticker-methods
            #:sticker-object
@@ -49,7 +50,7 @@ stickers contrib, for the ide methods."))
 ;;; which load the stickers contrib into the image when it is not there:
 ;;;
 ;;;   ide/stickers/compile {code, original?, position, file?, package?,
-;;;                         stickers, dead?}
+;;;                         stickers, dead?, debug?}
 ;;;       compile the string CODE, in which the forms of the STICKERS,
 ;;;       numbers, are already wrapped, as the text it starts at
 ;;;       POSITION (from 0) of FILE.  ORIGINAL, if
@@ -215,7 +216,7 @@ debugger that has nothing to do with stickers."
                      (or file *unsaved-buffer*)
                      (position-form (required-integer params "position"))
                      file
-                     nil))
+                     (policy-form (optional-integer params "debug"))))
          (client (require-client ide)))
     (ensure-stickers ide client)
     (handler-case

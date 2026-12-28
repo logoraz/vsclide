@@ -93,6 +93,8 @@
 ;;;                                      with debug, an error enters the
 ;;;                                      debugger and the call returns when
 ;;;                                      the debugger is left
+;;;   ide/interrupt                      interrupt the evaluation running in the
+;;;                                      image; its debugger opens
 ;;;   ide/sylvesters                     {text}: slynk's sylvesters.txt, or null
 ;;;   ide/repl/create                    new REPL, return its id
 ;;;   ide/repl/send {replId, text}       give a REPL a line of input
@@ -559,6 +561,17 @@ hear of it when its evaluation has finished."
         (raise +slynk-failure+ (princ-to-string condition))))
     nil))
 
+(defun interrupt-evaluation (ide params)
+  "Handle ide/interrupt: interrupt the evaluation that is running in the
+image, as C-c C-b does in SLY.  Slynk takes the most recent of the
+threads that run requests, and the interrupt enters its debugger."
+  (declare (ignore params))
+  (let ((client (require-client ide)))
+    (handler-case (client-interrupt client t)
+      (slynk-error (condition)
+        (raise +slynk-failure+ (princ-to-string condition))))
+    nil))
+
 (defun close-repl (ide params)
   "Handle ide/repl/close: tear the REPL down on both sides."
   (let* ((id (required-integer params "replId"))
@@ -627,6 +640,7 @@ they share.  Call this before the server starts."
     (register-ide-method hub "ide/repl/create" #'create-repl)
     (register-ide-method hub "ide/repl/send" #'send-to-repl)
     (register-ide-method hub "ide/repl/interrupt" #'interrupt-repl)
+    (register-ide-method hub "ide/interrupt" #'interrupt-evaluation)
     (register-ide-method hub "ide/repl/close" #'close-repl)
     (register-ide-method hub "ide/repl/syncPackage" #'sync-repl-package)
     hub))

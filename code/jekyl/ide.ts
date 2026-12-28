@@ -710,13 +710,15 @@ export class Connection {
    * Compile and load CODE, which starts at the character offset
    * POSITION of FILE, or of an unsaved buffer when there is no FILE.
    * An error in loading it enters the debugger, and the promise
-   * resolves when the debugger is left.
+   * resolves when the debugger is left. With DEBUG, from 0 to 3, it is
+   * compiled with that debug quality.
    */
   async compile(
     code: string,
     position: number,
     file?: string,
     packageName?: string,
+    debug?: number,
   ): Promise<CompileResult> {
     return parseCompileResult(
       await this.request("ide/compile", {
@@ -724,15 +726,31 @@ export class Connection {
         position,
         file,
         package: packageName,
+        debug,
       }),
     );
   }
 
-  /** Compile FILE, and load it when LOAD is true. */
-  async compileFile(file: string, load: boolean): Promise<CompileResult> {
+  /**
+   * Compile FILE, and load it when LOAD is true. With DEBUG, from 0 to
+   * 3, it is compiled with that debug quality.
+   */
+  async compileFile(
+    file: string,
+    load: boolean,
+    debug?: number,
+  ): Promise<CompileResult> {
     return parseCompileResult(
-      await this.request("ide/compileFile", { file, load }),
+      await this.request("ide/compileFile", { file, load, debug }),
     );
+  }
+
+  /**
+   * Interrupt the evaluation that is running in the image; its
+   * debugger opens, as with SLY's C-c C-b.
+   */
+  async interrupt(): Promise<void> {
+    await this.request("ide/interrupt");
   }
 
   /**
@@ -748,6 +766,7 @@ export class Connection {
     packageName: string | undefined,
     stickers: number[],
     dead: number[],
+    debug?: number,
   ): Promise<StickerCompile> {
     return parseStickerCompile(
       await this.request("ide/stickers/compile", {
@@ -758,6 +777,7 @@ export class Connection {
         package: packageName,
         stickers,
         dead,
+        debug,
       }),
     );
   }
@@ -1338,6 +1358,16 @@ export class Ide {
     return (active ? active.xref(...args) : []) as Awaited<
       ReturnType<Connection["xref"]>
     >;
+  }
+
+  /**
+   * Run interrupt on the active connection; with none, it fails, and
+   * no Lisp is started.
+   */
+  async interrupt(
+    ...args: Parameters<Connection["interrupt"]>
+  ): ReturnType<Connection["interrupt"]> {
+    return (await this.requireActive()).interrupt(...args);
   }
 
   /**

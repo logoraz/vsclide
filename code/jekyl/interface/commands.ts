@@ -28,6 +28,9 @@ export interface CommandContext {
   output: vscode.OutputChannel;
 }
 
+/** The debug quality of the high debug compile commands. */
+const DEBUG_QUALITY = 3;
+
 /** Return the active editor if it holds Lisp, else tell the user. */
 function lispEditor(): vscode.TextEditor | undefined {
   const editor = vscode.window.activeTextEditor;
@@ -236,9 +239,13 @@ function report(
 /**
  * Compile and load the selection, or else the top-level form at the
  * cursor, from its place in the file, so that the debugger can show
- * its source, and show what the compiler says of it.
+ * its source, and show what the compiler says of it. With DEBUG, from
+ * 0 to 3, it is compiled with that debug quality.
  */
-async function compileForm(context: CommandContext): Promise<void> {
+async function compileForm(
+  context: CommandContext,
+  debug?: number,
+): Promise<void> {
   const editor = lispEditor();
   if (!editor) return;
   const document = editor.document;
@@ -264,6 +271,7 @@ async function compileForm(context: CommandContext): Promise<void> {
     span,
     file,
     packageName,
+    debug,
   );
   const result =
     stickered?.result ??
@@ -272,6 +280,7 @@ async function compileForm(context: CommandContext): Promise<void> {
       span.start,
       file,
       packageName,
+      debug,
     ));
   context.status.render();
   context.diagnostics.update(document, span, result);
@@ -282,9 +291,13 @@ async function compileForm(context: CommandContext): Promise<void> {
 /**
  * Save, compile and load the file of the active editor, and show what
  * the compiler says of it. The fasl goes where compile-file puts it,
- * next to the source.
+ * next to the source. With DEBUG, from 0 to 3, it is compiled with
+ * that debug quality.
  */
-async function compileFile(context: CommandContext): Promise<void> {
+async function compileFile(
+  context: CommandContext,
+  debug?: number,
+): Promise<void> {
   const editor = lispEditor();
   if (!editor) return;
   const document = editor.document;
@@ -296,7 +309,11 @@ async function compileFile(context: CommandContext): Promise<void> {
   }
   await document.save();
   context.status.connecting();
-  const result = await context.ide.compileFile(document.uri.fsPath, true);
+  const result = await context.ide.compileFile(
+    document.uri.fsPath,
+    true,
+    debug,
+  );
   context.status.render();
   const notes = result.notes.filter(
     (note) =>
@@ -312,6 +329,7 @@ async function compileFile(context: CommandContext): Promise<void> {
     const done = await context.stickers.compileStickered(
       document,
       document.uri.fsPath,
+      debug,
     );
     if (done.stuck + done.failed > 0) {
       void vscode.window.setStatusBarMessage(
@@ -423,6 +441,23 @@ export function registerCommands(
     ),
     register("compileFile", () =>
       guarded(context, () => compileFile(context)),
+    ),
+    register("compileTopLevelFormDebug", () =>
+      guarded(context, () => compileForm(context, DEBUG_QUALITY)),
+    ),
+    register("compileFileDebug", () =>
+      guarded(context, () => compileFile(context, DEBUG_QUALITY)),
+    ),
+    register("interrupt", () =>
+      guarded(context, async () => {
+        if (!context.ide.connected) {
+          void vscode.window.showInformationMessage(
+            "VSCLIDE: not connected.",
+          );
+          return;
+        }
+        await context.ide.interrupt();
+      }),
     ),
     register("clearNotes", async () => context.diagnostics.clear()),
     register("sticker", async () => {

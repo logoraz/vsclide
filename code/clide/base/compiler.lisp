@@ -15,6 +15,7 @@
                 #:required-string
                 #:required-integer
                 #:optional-string
+                #:optional-integer
                 #:json-value
                 #:json-array
                 #:+slynk-failure+)
@@ -24,6 +25,7 @@
            ;; For the stickers, which compile too
            #:result-object
            #:position-form
+           #:policy-form
            #:*unsaved-buffer*)
   (:documentation "Compilation in a live image, for the ide methods."))
 
@@ -37,13 +39,16 @@
 ;;; the image can find the definition.  The compiler also reports what
 ;;; it thinks of the code.  Requests:
 ;;;
-;;;   ide/compile {code, position, file?, package?}
+;;;   ide/compile {code, position, file?, package?, debug?}
 ;;;       compile and load the string CODE, which starts at the
 ;;;       character offset POSITION (from 0) of FILE, or of a buffer
 ;;;       with no file when FILE is absent
-;;;   ide/compileFile {file, load?}
+;;;   ide/compileFile {file, load?, debug?}
 ;;;       compile FILE, and load the fasl when LOAD is true and the
 ;;;       compiler succeeded; slynk leaves the loading to the client
+;;;
+;;; With debug, an integer from 0 to 3, the code is compiled with that
+;;; debug quality, which keeps more for the debugger to show.
 ;;;
 ;;; Both reply with
 ;;;
@@ -105,27 +110,42 @@ object for what it did."
 slynk wants it, from 1."
   (list (sym "quote") (list (list :position (1+ position)))))
 
-(defun compile-string-form (code position file)
+(defun policy-form (debug)
+  "Return the wire form of the compiler policy that asks for the debug
+quality DEBUG, from 0 to 3, as SLY's C-u does, or NIL when DEBUG is not
+an integer: the image's own policy."
+  (when (integerp debug)
+    (list (sym "cl:list")
+          (list (sym "cl:cons")
+                (list (sym "quote") (sym "cl:debug"))
+                (max 0 (min 3 debug))))))
+
+(defun compile-string-form (code position file &optional debug)
   "Return the wire form that compiles CODE, which starts at the offset
-POSITION, counted from 0, of FILE.  Slynk counts positions from 1."
+POSITION, counted from 0, of FILE, with the debug quality DEBUG if that
+is an integer.  Slynk counts positions from 1."
   (list (sym "slynk:compile-string-for-emacs")
         code
         (or file *unsaved-buffer*)
         (position-form position)
         file
-        nil))
+        (policy-form debug)))
 
 (defun compile-string (ide params)
   "Handle ide/compile: compile and load a string of code."
   (run-compilation ide
                    (compile-string-form (required-string params "code")
                                         (required-integer params "position")
-                                        (optional-string params "file"))
+                                        (optional-string params "file")
+                                        (optional-integer params "debug"))
                    (optional-string params "package")))
 
-(defun compile-file-call (file load)
-  "Return the wire form that compiles FILE, and loads it when LOAD."
-  (list (sym "slynk:compile-file-for-emacs") file (and load t)))
+(defun compile-file-call (file load &optional debug)
+  "Return the wire form that compiles FILE, and loads it when LOAD, with
+the debug quality DEBUG if that is an integer."
+  (append (list (sym "slynk:compile-file-for-emacs") file (and load t))
+          (when (integerp debug)
+            (list :policy (policy-form debug)))))
 
 (defun load-fasl (ide result)
   "Load the fasl RESULT names, as slynk leaves to the client, and return
@@ -153,7 +173,8 @@ only compiles; the load is ours, and is skipped when compiling failed."
   (let ((load (eq (gethash "load" params) t))
         (result (run-compilation
                  ide
-                 (compile-file-call (required-string params "file") nil)
+                 (compile-file-call (required-string params "file") nil
+                                    (optional-integer params "debug"))
                  nil)))
     (if (and load
              (eq t (gethash "ok" result))

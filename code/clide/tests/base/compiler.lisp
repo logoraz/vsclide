@@ -138,3 +138,32 @@ and a position in its debugger frame."
     (is (= -32002 (error-code
                    (rpc session "ide/compileFile"
                         (make-object "file" "/tmp/x.lisp")))))))
+
+(test compile-with-debug-quality
+  "Code compiled with a debug quality is loaded and works; a quality out
+of range is held to the nearest."
+  (with-ide (session slynk-port)
+    (connect-ide session slynk-port)
+    (dolist (debug '(0 3 9))
+      (let ((result (compile-ide session "(defun locutus-debug (x) x)"
+                                 :file "/tmp/locutus-debug.lisp"
+                                 :debug debug)))
+        (is (eq t (gethash "ok" result)))
+        (is (eql 0 (search "7" (gethash "value"
+                                        (eval-ide session
+                                                  "(locutus-debug 7)")))))))))
+
+(test compile-file-with-debug-quality
+  "A file compiled with a debug quality is compiled, and loaded."
+  (with-ide (session slynk-port)
+    (connect-ide session slynk-port)
+    (let ((file "/tmp/locutus-debug-file.lisp"))
+      (with-open-file (out file :direction :output :if-exists :supersede)
+        (write-line "(defun locutus-file (x) x)" out))
+      (let ((result (result (rpc session "ide/compileFile"
+                                 (make-object "file" file "load" t
+                                              "debug" 3)))))
+        (is (eq t (gethash "ok" result)))
+        (is (eql 0 (search "5" (gethash "value"
+                                        (eval-ide session
+                                                  "(locutus-file 5)")))))))))

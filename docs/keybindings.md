@@ -33,11 +33,18 @@ files (as Calva does in Clojure).
 
 ## Compile and load
 
-| Command                | VS Code            | Emacs     |
-| ---------------------- | ------------------ | --------- |
-| Compile top-level form | `Ctrl+Alt+C C`     | `C-c C-c` |
-| Compile and load file  | `Ctrl+Alt+C Enter` | `C-c C-k` |
-| Load ASDF system       | `Ctrl+Alt+C L`     | `C-c C-l` |
+| Command                            | VS Code                  | Emacs     |
+| ---------------------------------- | ------------------------ | --------- |
+| Compile top-level form             | `Ctrl+Alt+C C`           | `C-c C-c` |
+| Compile and load file              | `Ctrl+Alt+C Enter`       | `C-c C-k` |
+| Compile top-level form, high debug | `Ctrl+Alt+C Shift+C`     | `C-c C`   |
+| Compile and load file, high debug  | `Ctrl+Alt+C Shift+Enter` | `C-c K`   |
+| Load ASDF system                   | `Ctrl+Alt+C L`           | `C-c C-l` |
+| Interrupt evaluation               | `Ctrl+Alt+C X`           | `C-c C-b` |
+
+The high debug commands compile with debug quality 3, which keeps more
+for the debugger to show, as SLY's `C-u C-c C-c` does. `Interrupt
+Evaluation` stops what is running in the image and opens its debugger.
 
 `Load ASDF System` offers the systems the `.asd` files of the workspace
 define, and loads the one picked after saving the Lisp files that

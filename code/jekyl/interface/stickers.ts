@@ -257,6 +257,7 @@ export class Stickers implements vscode.Disposable, vscode.HoverProvider {
     span: Span,
     file: string | undefined,
     packageName: string | undefined,
+    debug?: number,
   ): Promise<Stickered | undefined> {
     const items = this.itemsIn(document, span);
     if (items.length === 0) return undefined;
@@ -270,6 +271,7 @@ export class Stickers implements vscode.Disposable, vscode.HoverProvider {
       packageName,
       items.map((item) => item.id),
       dead,
+      debug,
     );
     dead.forEach((id) => this.zombies.delete(id));
     for (const item of items) {
@@ -290,6 +292,7 @@ export class Stickers implements vscode.Disposable, vscode.HoverProvider {
   async compileStickered(
     document: vscode.TextDocument,
     file: string | undefined,
+    debug?: number,
   ): Promise<{ stuck: number; failed: number }> {
     const text = document.getText();
     const scan = scanForms(text);
@@ -303,6 +306,7 @@ export class Stickers implements vscode.Disposable, vscode.HoverProvider {
         top,
         file,
         packageAt(text, top.start, scan),
+        debug,
       );
       if (done?.stuck) stuck++;
       else failed++;

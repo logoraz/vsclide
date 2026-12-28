@@ -345,11 +345,13 @@ with PAIRS added."
 
 ;;; Compiler tests
 
-(defun compile-ide (session code &key (position 0) file package)
+(defun compile-ide (session code &key (position 0) file package debug)
   "Send ide/compile and return the result object."
   (let ((params (make-object "code" code "position" position)))
     (when file
       (setf (gethash "file" params) file))
     (when package
       (setf (gethash "package" params) package))
+    (when debug
+      (setf (gethash "debug" params) debug))
     (result (rpc session "ide/compile" params))))
