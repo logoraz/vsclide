@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.3 (2026-12-28)
+
+- Add a macro stepper: "Expand Macro" expands the list around the
+  cursor once, in a read-only "Macro Expansion" tab, and expands again
+  anywhere in the expansion; "Collapse Macro Expansion" undoes the step
+  around the cursor. Quoted and backquoted lists are not forms.
+- Add "Load ASDF System", which offers the systems the workspace's
+  `.asd` files define and loads the one picked, after saving changed
+  Lisp files. `vsclide.loadSystem.select` set to `root` loads the system
+  at the workspace root without asking.
+- Add high debug compile commands, for a top-level form and for a file,
+  which compile with debug quality 3 so the debugger keeps more.
+- Add "Interrupt Evaluation", which stops what is running in the image
+  and opens its debugger.
+- Toggle line comments with `;;`, and add "Toggle Comment" and "Toggle
+  Block Comment" (`#|...|#`) commands that leave the cursor at the start
+  of the last line changed and after the closing `|#`.
+
 ## 0.5.2 (2026-12-12)
 
 - Fix indentation of lists of strings, characters and quoted forms: the

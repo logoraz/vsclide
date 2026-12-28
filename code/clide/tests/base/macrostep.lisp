@@ -22,6 +22,11 @@
 
 (in-suite base-suite)
 
+(defun contains (needle text)
+  "Return true when TEXT has NEEDLE in it, whatever the case; slynk
+prints the symbols in lower case."
+  (search needle text :test #'char-equal))
+
 (defun expand-ide (session code &optional package)
   "Send ide/macroexpand for CODE and return the result object."
   (let ((params (make-object "code" code)))
@@ -39,8 +44,8 @@
               "(defmacro locutus-once (a b) `(progn ,a ,b))")
     (let ((result (expand-ide session "(locutus-twice 1)")))
       (is (eq t (gethash "ok" result)))
-      (is (search "LOCUTUS-ONCE" (gethash "expansion" result)))
-      (is (not (search "PROGN" (gethash "expansion" result)))))))
+      (is (contains "locutus-once" (gethash "expansion" result)))
+      (is (not (contains "progn" (gethash "expansion" result)))))))
 
 (test macroexpand-leaves-a-function-call
   "A form that is no macro form expands to itself."
@@ -48,7 +53,7 @@
     (connect-ide session slynk-port)
     (let ((result (expand-ide session "(list 1 2)")))
       (is (eq t (gethash "ok" result)))
-      (is (search "LIST" (gethash "expansion" result))))))
+      (is (contains "list" (gethash "expansion" result))))))
 
 (test macroexpand-reads-in-the-package
   "The form is read in the package asked for."
@@ -59,7 +64,7 @@
               "(defmacro locutus-macros::locutus-m (x) `(list ,x))")
     (let ((result (expand-ide session "(locutus-m 1)" "LOCUTUS-MACROS")))
       (is (eq t (gethash "ok" result)))
-      (is (search "LIST" (gethash "expansion" result))))))
+      (is (contains "list" (gethash "expansion" result))))))
 
 (test macroexpand-reports-an-unreadable-form
   "A form that cannot be read is a reply with ok false."
