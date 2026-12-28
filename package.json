@@ -293,6 +293,14 @@
         "title": "VSCLIDE: Inspect Expression"
       },
       {
+        "command": "vsclide.macrostep",
+        "title": "VSCLIDE: Expand Macro"
+      },
+      {
+        "command": "vsclide.macrostepCollapse",
+        "title": "VSCLIDE: Collapse Macro Expansion"
+      },
+      {
         "command": "vsclide.debugContinue",
         "title": "VSCLIDE: Debugger Continue"
       },
@@ -587,6 +595,16 @@
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
       },
       {
+        "command": "vsclide.macrostep",
+        "key": "ctrl+alt+c m",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
+      },
+      {
+        "command": "vsclide.macrostepCollapse",
+        "key": "ctrl+alt+c u",
+        "when": "editorTextFocus && editorLangId == commonlisp && resourceScheme == vsclide-macrostep && vsclide.activeKeymap == 'vscode'"
+      },
+      {
         "command": "vsclide.sticker",
         "key": "ctrl+alt+c s",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'vscode'"
@@ -795,6 +813,16 @@
         "command": "vsclide.inspect",
         "key": "ctrl+c shift+i",
         "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.macrostep",
+        "key": "ctrl+c ctrl+m",
+        "when": "editorTextFocus && editorLangId == commonlisp && vsclide.activeKeymap == 'emacs'"
+      },
+      {
+        "command": "vsclide.macrostepCollapse",
+        "key": "ctrl+c ctrl+u",
+        "when": "editorTextFocus && editorLangId == commonlisp && resourceScheme == vsclide-macrostep && vsclide.activeKeymap == 'emacs'"
       },
       {
         "command": "editor.action.triggerSuggest",

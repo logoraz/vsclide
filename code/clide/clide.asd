@@ -22,6 +22,7 @@
                                                     "slynk-client" "server"))
                  (:file "location"     :depends-on ("hub"))
                  (:file "compiler"     :depends-on ("hub" "location"))
+                 (:file "macrostep"    :depends-on ("hub"))
                  (:file "inspector"    :depends-on ("hub"))
                  (:file "stickers"     :depends-on ("hub" "compiler"
                                                     "inspector"))
@@ -130,6 +131,7 @@ on a loopback socket.")
                    (:file "inspector")
                    (:file "language")
                    (:file "compiler")
+                   (:file "macrostep")
                    (:file "stickers")))
      (:module "sexp"
       :depends-on ("suite" "harness")

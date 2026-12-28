@@ -49,6 +49,23 @@ files (as Calva does in Clojure).
 terminal's toggle: it hides the panel when the mREPL is showing and
 opens it otherwise.
 
+## Macro stepper
+
+`Expand Macro` expands the innermost list around the cursor once and
+shows the file with the expansion in place, in a read-only "Macro
+Expansion" document. Expand again anywhere in it to step further.
+`Collapse Macro Expansion` puts back what the expansion around the
+cursor replaced; the document closes with the last one.
+
+| Command         | VS Code        | Emacs     |
+| --------------- | -------------- | --------- |
+| Expand macro    | `Ctrl+Alt+C M` | `C-c C-m` |
+| Collapse macro  | `Ctrl+Alt+C U` | `C-c C-u` |
+
+Collapse is bound in the expansion document only. A form is expanded
+alone, so a macro it sees only from around it, such as `macrolet`'s, is
+not known to the Lisp.
+
 ## Completion and signature help
 
 | Command            | VS Code                       | Emacs        |

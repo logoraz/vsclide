@@ -81,6 +81,15 @@ export interface EvalResult {
   error: string | null;
 }
 
+/** The outcome of expanding a macro form once. An error has ok false. */
+export interface MacroexpandResult {
+  ok: boolean;
+  /** The printed expansion, or null after an error. */
+  expansion: string | null;
+  /** The error message, or null when the form was expanded. */
+  error: string | null;
+}
+
 /**
  * Where a connection came from: a Lisp VSCLIDE started and stops, or a
  * running slynk it attached to and only disconnects.
@@ -276,6 +285,22 @@ export class Connection {
       code,
       package: packageName,
       debug: debug || undefined,
+    });
+  }
+
+  /**
+   * Expand the macro form in CODE once, as macroexpand-1 does, with
+   * the form read in PACKAGENAME if given. A form that is no macro
+   * form expands to itself; one that cannot be read, or a macro that
+   * signals, has ok false.
+   */
+  async macroexpand(
+    code: string,
+    packageName?: string,
+  ): Promise<MacroexpandResult> {
+    return this.request<MacroexpandResult>("ide/macroexpand", {
+      code,
+      package: packageName,
     });
   }
 
@@ -1291,6 +1316,16 @@ export class Ide {
     return (active ? active.xref(...args) : []) as Awaited<
       ReturnType<Connection["xref"]>
     >;
+  }
+
+  /**
+   * Run macroexpand on the active connection; with none, it fails,
+   * and no Lisp is started.
+   */
+  async macroexpand(
+    ...args: Parameters<Connection["macroexpand"]>
+  ): ReturnType<Connection["macroexpand"]> {
+    return (await this.requireActive()).macroexpand(...args);
   }
 
   /**
